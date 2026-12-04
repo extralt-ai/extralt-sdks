@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/extralt-ai/extralt-sdks/compare/python-v0.5.0...python-v0.6.0) (2026-12-04)
+
+
+### Features
+
+* the Run's end_reason from the 2.1.0 contract ([#37](https://github.com/extralt-ai/extralt-sdks/issues/37)) ([7b2abd1](https://github.com/extralt-ai/extralt-sdks/commit/7b2abd16d126d750d37817e525e0b47b3d014ab4))
+
 ## [0.5.0](https://github.com/extralt-ai/extralt-sdks/compare/python-v0.4.0...python-v0.5.0) (2026-12-04)
 
 
