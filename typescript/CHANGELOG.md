@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/extralt-ai/extralt-sdks/compare/typescript-v0.5.0...typescript-v0.5.1) (2026-12-04)
+
+
+### Documentation
+
+* a markets example the API accepts in the TypeScript README ([#35](https://github.com/extralt-ai/extralt-sdks/issues/35)) ([69658ee](https://github.com/extralt-ai/extralt-sdks/commit/69658eefb5e404893373b690b6cb5b577af5db96))
+
 ## [0.5.0](https://github.com/extralt-ai/extralt-sdks/compare/typescript-v0.4.0...typescript-v0.5.0) (2026-12-04)
 
 
