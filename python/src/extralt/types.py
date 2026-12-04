@@ -1107,6 +1107,7 @@ class RunSummary(BaseModel):
     )
     budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
     created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+    end_reason: Annotated[str | None, Field(examples=["budget_reached"])]
     finished: bool
     """
     Whether the Run has reached a final status. A restarted Run is unfinished again.
@@ -2510,6 +2511,7 @@ class Run(BaseModel):
     )
     budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
     created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+    end_reason: Annotated[str | None, Field(examples=["budget_reached"])]
     finished: bool
     """
     Whether the Run has reached a final status. A restarted Run is unfinished again.

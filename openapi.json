@@ -5730,6 +5730,39 @@
             "format": "date-time",
             "type": "string"
           },
+          "end_reason": {
+            "examples": [
+              "budget_reached"
+            ],
+            "oneOf": [
+              {
+                "description": "Why the Run reached its final status; `null` while it is unfinished.\n\nKnown values: `completed`, `budget_reached`, `page_cap`, `user_stopped`, `out_of_credits`, `time_limit`, `blocked`, `error`, `no_captures`, `low_quality`, `stuck`, `out_of_scope`, `crawler_failed`, `not_allowed`. Others may be added.",
+                "examples": [
+                  "completed"
+                ],
+                "type": "string",
+                "x-extensible-enum": [
+                  "completed",
+                  "budget_reached",
+                  "page_cap",
+                  "user_stopped",
+                  "out_of_credits",
+                  "time_limit",
+                  "blocked",
+                  "error",
+                  "no_captures",
+                  "low_quality",
+                  "stuck",
+                  "out_of_scope",
+                  "crawler_failed",
+                  "not_allowed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "finished": {
             "description": "Whether the Run has reached a final status. A restarted Run is unfinished again.",
             "type": "boolean"
@@ -5852,6 +5885,7 @@
           "name",
           "status",
           "finished",
+          "end_reason",
           "triggered_by",
           "scope",
           "pdps",
@@ -6011,6 +6045,39 @@
             "format": "date-time",
             "type": "string"
           },
+          "end_reason": {
+            "examples": [
+              "budget_reached"
+            ],
+            "oneOf": [
+              {
+                "description": "Why the Run reached its final status; `null` while it is unfinished.\n\nKnown values: `completed`, `budget_reached`, `page_cap`, `user_stopped`, `out_of_credits`, `time_limit`, `blocked`, `error`, `no_captures`, `low_quality`, `stuck`, `out_of_scope`, `crawler_failed`, `not_allowed`. Others may be added.",
+                "examples": [
+                  "completed"
+                ],
+                "type": "string",
+                "x-extensible-enum": [
+                  "completed",
+                  "budget_reached",
+                  "page_cap",
+                  "user_stopped",
+                  "out_of_credits",
+                  "time_limit",
+                  "blocked",
+                  "error",
+                  "no_captures",
+                  "low_quality",
+                  "stuck",
+                  "out_of_scope",
+                  "crawler_failed",
+                  "not_allowed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "finished": {
             "description": "Whether the Run has reached a final status. A restarted Run is unfinished again.",
             "type": "boolean"
@@ -6119,6 +6186,7 @@
           "name",
           "status",
           "finished",
+          "end_reason",
           "triggered_by",
           "pdps",
           "new_pdps",
@@ -6566,7 +6634,7 @@
             ],
             "oneOf": [
               {
-                "description": "Set when the build refused the store; the crawler is then `failed`.\n\nKnown values: `not_store`, `unreachable`, `redirected`, `needs_scale`, `shared_host`, `unavailable`. Others may be added.",
+                "description": "Set when the build refused the store; the crawler is then `failed`.\n\nKnown values: `not_store`, `unreachable`, `redirected`, `needs_scale`, `shared_host`, `unavailable`, `blocked`. Others may be added.",
                 "examples": [
                   "not_store"
                 ],
@@ -6577,7 +6645,8 @@
                   "redirected",
                   "needs_scale",
                   "shared_host",
-                  "unavailable"
+                  "unavailable",
+                  "blocked"
                 ]
               },
               {
@@ -7604,7 +7673,7 @@
   "info": {
     "description": "Stable v1 API for product data extraction and ecommerce intelligence. Authentication is required for every API endpoint using an organization-bound Bearer API key. Mutating create/restart operations require an Idempotency-Key header.\n\nCompatible agents can use the same customer-facing capabilities through [Extralt MCP](https://extralt.com/docs/guides/using-mcp). MCP authenticates with the same API keys and publishes tool schemas separately from this REST contract.\n\n[Back to extralt.com](https://extralt.com)",
     "title": "Extralt API",
-    "version": "2.0.1"
+    "version": "2.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
