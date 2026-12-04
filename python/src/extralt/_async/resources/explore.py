@@ -336,7 +336,11 @@ class AsyncMarkets(AsyncResource):
         limit: int | None = None,
         cursor: str | None = None,
     ) -> AsyncPaginator[MarketVariantPage, MarketVariant]:
-        """Current Variants with their prices, availability and Store coverage."""
+        """Current Variants with their prices, availability and Store coverage.
+
+        Pass `variant_id`, or `country` with at least one of `category_id`, `brand` and
+        `store_id`.
+        """
         return AsyncPaginator(
             self._http,
             "list_market_variants",
