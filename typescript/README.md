@@ -156,7 +156,7 @@ for (const offer of offers.data) {
 }
 
 const markets = await client.markets
-  .list({ country: 'US', sort: 'lowest_price_asc', limit: 10 })
+  .list({ country: 'US', store_id: store.id, sort: 'lowest_price_asc', limit: 10 })
   .firstPage();
 for (const market of markets.data) {
   console.log(market.title, market.lowest_price, market.store_count);
