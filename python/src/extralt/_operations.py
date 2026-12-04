@@ -3,129 +3,80 @@
 from ._operation import Operation
 
 OPERATIONS: dict[str, Operation] = {
-    "list_enrichments": Operation(
-        "GET", "/v1/enrich/enrichments", idempotent=True, idempotency_key=False
-    ),
-    "start_enrichment": Operation(
-        "POST", "/v1/enrich/enrichments", idempotent=True, idempotency_key=True
-    ),
-    "get_enrichment": Operation(
-        "GET", "/v1/enrich/enrichments/{id}", idempotent=True, idempotency_key=False
-    ),
-    "stop_enrichment": Operation(
-        "POST", "/v1/enrich/enrichments/{id}/stop", idempotent=True, idempotency_key=False
-    ),
-    "list_items": Operation("GET", "/v1/enrich/items", idempotent=True, idempotency_key=False),
-    "export_items": Operation(
-        "GET", "/v1/enrich/items/export", idempotent=True, idempotency_key=False
-    ),
-    "get_item": Operation(
-        "GET", "/v1/enrich/items/{item_id}", idempotent=True, idempotency_key=False
-    ),
-    "get_activity": Operation(
-        "GET", "/v1/explore/activity", idempotent=True, idempotency_key=False
-    ),
+    "get_activity": Operation("GET", "/v1/activity", idempotent=True, idempotency_key=False),
     "list_activity_events": Operation(
-        "GET", "/v1/explore/activity/events", idempotent=True, idempotency_key=False
+        "GET", "/v1/activity/events", idempotent=True, idempotency_key=False
     ),
     "analyze_assortment_overlap": Operation(
-        "GET", "/v1/explore/analyses/assortment-overlap", idempotent=True, idempotency_key=False
+        "GET", "/v1/analyses/assortment-overlap", idempotent=True, idempotency_key=False
     ),
     "analyze_availability_changes": Operation(
-        "GET", "/v1/explore/analyses/availability-changes", idempotent=True, idempotency_key=False
+        "GET", "/v1/analyses/availability-changes", idempotent=True, idempotency_key=False
     ),
     "analyze_price_movements": Operation(
-        "GET", "/v1/explore/analyses/price-movements", idempotent=True, idempotency_key=False
+        "GET", "/v1/analyses/price-movements", idempotent=True, idempotency_key=False
     ),
     "analyze_price_position": Operation(
-        "GET", "/v1/explore/analyses/price-position", idempotent=True, idempotency_key=False
+        "GET", "/v1/analyses/price-position", idempotent=True, idempotency_key=False
     ),
-    "list_changes": Operation("GET", "/v1/explore/changes", idempotent=True, idempotency_key=False),
-    "lookup_entities": Operation(
-        "GET", "/v1/explore/entities", idempotent=True, idempotency_key=False
+    "list_changes": Operation("GET", "/v1/changes", idempotent=True, idempotency_key=False),
+    "get_coverage": Operation("GET", "/v1/coverage", idempotent=True, idempotency_key=False),
+    "get_facets": Operation("GET", "/v1/facets", idempotent=True, idempotency_key=False),
+    "create_import": Operation("POST", "/v1/imports", idempotent=True, idempotency_key=True),
+    "get_import": Operation("GET", "/v1/imports/{id}", idempotent=True, idempotency_key=False),
+    "list_market_variants": Operation("GET", "/v1/markets", idempotent=True, idempotency_key=False),
+    "list_pdps": Operation("GET", "/v1/pdps", idempotent=True, idempotency_key=False),
+    "count_pdps": Operation("GET", "/v1/pdps/count", idempotent=True, idempotency_key=False),
+    "export_pdps": Operation("GET", "/v1/pdps/export", idempotent=True, idempotency_key=False),
+    "get_pdp": Operation("GET", "/v1/pdps/{id}", idempotent=True, idempotency_key=False),
+    "list_pdp_raw": Operation("GET", "/v1/pdps/{id}/raw", idempotent=True, idempotency_key=False),
+    "get_pdp_raw": Operation(
+        "GET", "/v1/pdps/{id}/raw/{name}", idempotent=True, idempotency_key=False
     ),
-    "get_facets": Operation("GET", "/v1/explore/facets", idempotent=True, idempotency_key=False),
-    "list_market_variants": Operation(
-        "GET", "/v1/explore/markets/current", idempotent=True, idempotency_key=False
-    ),
-    "get_overview": Operation(
-        "GET", "/v1/explore/overview", idempotent=True, idempotency_key=False
-    ),
-    "get_relationships": Operation(
-        "GET", "/v1/explore/relationships", idempotent=True, idempotency_key=False
-    ),
-    "list_stores": Operation("GET", "/v1/explore/stores", idempotent=True, idempotency_key=False),
-    "get_variant": Operation(
-        "GET", "/v1/explore/variants/{variant_id}", idempotent=True, idempotency_key=False
-    ),
-    "list_variant_history": Operation(
-        "GET", "/v1/explore/variants/{variant_id}/history", idempotent=True, idempotency_key=False
-    ),
-    "list_variant_offers": Operation(
-        "GET", "/v1/explore/variants/{variant_id}/offers", idempotent=True, idempotency_key=False
-    ),
-    "get_variant_price_series": Operation(
-        "GET",
-        "/v1/explore/variants/{variant_id}/price-series",
-        idempotent=True,
-        idempotency_key=False,
-    ),
-    "list_captures": Operation(
-        "GET", "/v1/extract/captures", idempotent=True, idempotency_key=False
-    ),
-    "count_captures": Operation(
-        "GET", "/v1/extract/captures/count", idempotent=True, idempotency_key=False
-    ),
-    "export_captures": Operation(
-        "GET", "/v1/extract/captures/export", idempotent=True, idempotency_key=False
-    ),
-    "create_import": Operation(
-        "POST", "/v1/extract/imports", idempotent=True, idempotency_key=True
-    ),
-    "get_import": Operation(
-        "GET", "/v1/extract/imports/{id}", idempotent=True, idempotency_key=False
-    ),
-    "list_robots": Operation("GET", "/v1/extract/robots", idempotent=True, idempotency_key=False),
-    "create_robot": Operation("POST", "/v1/extract/robots", idempotent=True, idempotency_key=True),
-    "get_robot": Operation(
-        "GET", "/v1/extract/robots/{id}", idempotent=True, idempotency_key=False
-    ),
-    "delete_robot": Operation(
-        "DELETE", "/v1/extract/robots/{id}", idempotent=True, idempotency_key=False
-    ),
-    "list_runs": Operation("GET", "/v1/extract/runs", idempotent=True, idempotency_key=False),
-    "create_run": Operation("POST", "/v1/extract/runs", idempotent=True, idempotency_key=True),
-    "get_run": Operation("GET", "/v1/extract/runs/{id}", idempotent=True, idempotency_key=False),
+    "list_runs": Operation("GET", "/v1/runs", idempotent=True, idempotency_key=False),
+    "create_run": Operation("POST", "/v1/runs", idempotent=True, idempotency_key=True),
+    "get_run": Operation("GET", "/v1/runs/{id}", idempotent=True, idempotency_key=False),
     "restart_run": Operation(
-        "POST", "/v1/extract/runs/{id}/restart", idempotent=True, idempotency_key=True
+        "POST", "/v1/runs/{id}/restart", idempotent=True, idempotency_key=True
     ),
-    "stop_run": Operation(
-        "POST", "/v1/extract/runs/{id}/stop", idempotent=True, idempotency_key=False
-    ),
-    "list_schedules": Operation(
-        "GET", "/v1/extract/schedules", idempotent=True, idempotency_key=False
-    ),
-    "create_schedule": Operation(
-        "POST", "/v1/extract/schedules", idempotent=True, idempotency_key=True
-    ),
-    "get_schedule": Operation(
-        "GET", "/v1/extract/schedules/{id}", idempotent=True, idempotency_key=False
-    ),
+    "stop_run": Operation("POST", "/v1/runs/{id}/stop", idempotent=True, idempotency_key=False),
+    "list_schedules": Operation("GET", "/v1/schedules", idempotent=True, idempotency_key=False),
+    "create_schedule": Operation("POST", "/v1/schedules", idempotent=True, idempotency_key=True),
+    "get_schedule": Operation("GET", "/v1/schedules/{id}", idempotent=True, idempotency_key=False),
     "delete_schedule": Operation(
-        "DELETE", "/v1/extract/schedules/{id}", idempotent=True, idempotency_key=False
+        "DELETE", "/v1/schedules/{id}", idempotent=True, idempotency_key=False
     ),
     "update_schedule": Operation(
-        "PATCH", "/v1/extract/schedules/{id}", idempotent=False, idempotency_key=False
+        "PATCH", "/v1/schedules/{id}", idempotent=False, idempotency_key=False
     ),
     "pause_schedule": Operation(
-        "POST", "/v1/extract/schedules/{id}/pause", idempotent=True, idempotency_key=False
+        "POST", "/v1/schedules/{id}/pause", idempotent=True, idempotency_key=False
     ),
     "resume_schedule": Operation(
-        "POST", "/v1/extract/schedules/{id}/resume", idempotent=True, idempotency_key=False
+        "POST", "/v1/schedules/{id}/resume", idempotent=True, idempotency_key=False
     ),
-    "run_query": Operation("POST", "/v1/query", idempotent=True, idempotency_key=False),
-    "export_query": Operation("POST", "/v1/query/export", idempotent=True, idempotency_key=False),
-    "get_query_model": Operation("GET", "/v1/query/model", idempotent=True, idempotency_key=False),
+    "search_entities": Operation("GET", "/v1/search", idempotent=True, idempotency_key=False),
+    "list_stores": Operation("GET", "/v1/stores", idempotent=True, idempotency_key=False),
+    "create_store": Operation("POST", "/v1/stores", idempotent=True, idempotency_key=True),
+    "get_store": Operation("GET", "/v1/stores/{store_id}", idempotent=True, idempotency_key=False),
+    "update_store": Operation(
+        "PATCH", "/v1/stores/{store_id}", idempotent=True, idempotency_key=False
+    ),
+    "untrack_store": Operation(
+        "POST", "/v1/stores/{store_id}/untrack", idempotent=True, idempotency_key=False
+    ),
+    "get_variant": Operation(
+        "GET", "/v1/variants/{variant_id}", idempotent=True, idempotency_key=False
+    ),
+    "list_variant_history": Operation(
+        "GET", "/v1/variants/{variant_id}/history", idempotent=True, idempotency_key=False
+    ),
+    "list_variant_offers": Operation(
+        "GET", "/v1/variants/{variant_id}/offers", idempotent=True, idempotency_key=False
+    ),
+    "get_variant_price_series": Operation(
+        "GET", "/v1/variants/{variant_id}/price-series", idempotent=True, idempotency_key=False
+    ),
     "list_webhooks": Operation("GET", "/v1/webhooks", idempotent=True, idempotency_key=False),
     "create_webhook": Operation("POST", "/v1/webhooks", idempotent=True, idempotency_key=True),
     "get_webhook": Operation("GET", "/v1/webhooks/{id}", idempotent=True, idempotency_key=False),
