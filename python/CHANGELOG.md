@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.5.0](https://github.com/extralt-ai/extralt-sdks/compare/python-v0.4.0...python-v0.5.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* the v2 API in both SDKs ([#31](https://github.com/extralt-ai/extralt-sdks/issues/31))
+
+### Features
+
+* the v2 API in both SDKs ([#31](https://github.com/extralt-ai/extralt-sdks/issues/31)) ([5baa7e5](https://github.com/extralt-ai/extralt-sdks/commit/5baa7e5371f81b1ef5020f873b1aeb99ab2e77fc))
+
+
+### Documentation
+
+* the markets filter rule in both SDKs ([#34](https://github.com/extralt-ai/extralt-sdks/issues/34)) ([254e015](https://github.com/extralt-ai/extralt-sdks/commit/254e0156df02461b5324407a33824ed62977a42e))
+
 ## [0.4.0](https://github.com/extralt-ai/extralt-sdks/compare/python-v0.3.0...python-v0.4.0) (2026-10-16)
 
 
