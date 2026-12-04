@@ -46,22 +46,18 @@ describe('verifyWebhook', () => {
   });
 
   it('returns the event, narrowed by its type', async () => {
-    const run = example(successResponse('get_run').schema ?? {});
-    const body = event('run.completed', run);
+    const store = { ...example(successResponse('get_store').schema ?? {}), state: null };
+    const body = event('store.failed', store);
     const verified = await verifyWebhook(new TextEncoder().encode(body), signed(body), SECRET);
-    expect(verified.type).toBe('run.completed');
-    if (verified.type !== 'run.completed') throw new Error('not narrowed');
-    expect(verified.data.id).toBe(run.id);
+    expect(verified.type).toBe('store.failed');
+    if (verified.type !== 'store.failed') throw new Error('not narrowed');
+    expect(verified.data.crawler.status).toBe(store.crawler.status);
+    expect(verified.data.state).toBeNull();
   });
 
-  it('types the changes summary as an Enrichment event', async () => {
-    const enrichment = example(successResponse('get_enrichment').schema ?? {});
-    const changes = { price_decreases: 12, listings_added: 0 };
-    const body = event('enrichment.changes', { ...enrichment, changes });
-    const verified = await verifyWebhook(body, signed(body), SECRET);
-    if (verified.type !== 'enrichment.changes') throw new Error('not narrowed');
-    expect(verified.data.id).toBe(enrichment.id);
-    expect(verified.data).toMatchObject({ changes });
+  it('returns an event type the SDK does not know', async () => {
+    const body = event('store.renamed', { id: 'example-store.com-US' });
+    await expect(verifyWebhook(body, signed(body), SECRET)).resolves.toEqual(JSON.parse(body));
   });
 
   it('reads a Headers object and any matching signature', async () => {

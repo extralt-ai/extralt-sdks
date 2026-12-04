@@ -26,44 +26,32 @@ export type { Paginator } from './core/pagination.js';
 export type { JobOptions, WaitOptions } from './core/resource.js';
 export type { Budget, CallOptions, IdempotentCallOptions } from './core/types.js';
 export type * from './generated/schemas.js';
-export type { Enrich, Enrichments, Items } from './resources/enrich.js';
+export type { ActivityResource } from './resources/activity.js';
+export type { Analyses } from './resources/analyses.js';
+export type { Changes } from './resources/changes.js';
+export type { Coverage } from './resources/coverage.js';
+export type { Entities } from './resources/entities.js';
+export type { FacetsResource } from './resources/facets.js';
+export type { ImportCreateQuery, Imports } from './resources/imports.js';
+export type { Markets } from './resources/markets.js';
+export type { Pdps } from './resources/pdps.js';
+export type { RunCreateParams, Runs } from './resources/runs.js';
 export type {
-  Activity,
-  Analyses,
-  Changes,
-  Entities,
-  Explore,
-  Facets,
-  Markets,
-  Overview,
-  Relationships,
-  Stores,
-  Variants,
-} from './resources/explore.js';
-export type {
-  Captures,
-  Extract,
-  ImportCreateQuery,
-  Imports,
-  Robots,
-  RunCreateParams,
-  Runs,
   ScheduleCreateParams,
   Schedules,
   ScheduleUpdateParams,
-} from './resources/extract.js';
-export type { Query, QueryModelParams } from './resources/query.js';
+} from './resources/schedules.js';
+export type { Stores } from './resources/stores.js';
+export type { Variants } from './resources/variants.js';
 export type { Webhooks } from './resources/webhooks.js';
 export { VERSION } from './version.js';
 export {
-  type EnrichmentWebhookEvent,
   type ImportWebhookEvent,
-  type RobotWebhookEvent,
   type RunWebhookEvent,
+  type StoreWebhookEvent,
   type TestWebhookEvent,
   type VerifyWebhookOptions,
   verifyWebhook,
   type WebhookEvent,
   type WebhookHeaders,
-  type WebhookTestData,
 } from './webhooks.js';

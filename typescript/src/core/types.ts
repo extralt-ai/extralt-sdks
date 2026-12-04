@@ -33,7 +33,7 @@ export interface CallOptions {
   timeout?: number;
 }
 
-/** A number of Captures, or `'unlimited'` to crawl until the store is done or credits run out. */
+/** The most PDPs to publish, or `'unlimited'` to read the whole Scope while credits last. */
 export type Budget = number | 'unlimited';
 
 /**
@@ -43,7 +43,7 @@ export type Budget = number | 'unlimited';
 export function budgetLimit(budget: Budget): number | undefined {
   if (budget === 'unlimited') return undefined;
   if (typeof budget === 'number') return budget;
-  throw new TypeError(`budget must be a number of Captures or 'unlimited', not ${String(budget)}`);
+  throw new TypeError(`budget must be a number of PDPs or 'unlimited', not ${String(budget)}`);
 }
 
 /** Options for operations that accept an `Idempotency-Key`. */

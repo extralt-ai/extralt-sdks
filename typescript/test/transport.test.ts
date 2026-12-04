@@ -58,14 +58,16 @@ describe('transport', () => {
       return Response.json({ id: 'run_1' }, { status: 202 });
     });
 
-    const run = await settle(extralt.http.request('create_run', { body: { robot_id: 'robot_1' } }));
+    const run = await settle(
+      extralt.http.request('create_run', { body: { store_id: 'example-store.com-US' } }),
+    );
 
     expect(run).toEqual({ id: 'run_1' });
     expect(requests).toHaveLength(3);
     expect(new Set(requests.map((request) => request.headers.get('Idempotency-Key'))).size).toBe(1);
     expect(requests[0]?.headers.get('Authorization')).toBe('Bearer test-key');
     expect(requests[0]?.headers.get('Content-Type')).toBe('application/json');
-    expect(requests[0]?.url).toBe('https://api.extralt.com/v1/extract/runs');
+    expect(requests[0]?.url).toBe('https://api.extralt.com/v1/runs');
   });
 
   it('sends a caller idempotency key unchanged', async () => {
@@ -75,7 +77,7 @@ describe('transport', () => {
       return Response.json({}, { status: 202 });
     });
     await extralt.http.request('create_run', {
-      body: { robot_id: 'robot_1' },
+      body: { store_id: 'example-store.com-US' },
       idempotencyKey: 'mine',
     });
     expect(keys).toEqual(['mine']);
@@ -120,7 +122,7 @@ describe('transport', () => {
       message: '404 not_found: not_found happened (request req_1)',
       requestId: 'req_1',
     });
-    expect(urls[0]).toBe('https://api.extralt.com/v1/extract/runs/a%2Fb%20c');
+    expect(urls[0]).toBe('https://api.extralt.com/v1/runs/a%2Fb%20c');
   });
 
   it('wraps network failures after retrying idempotent operations', async () => {
@@ -152,17 +154,17 @@ describe('logging', () => {
           ? error(429, 'rate_limit_exceeded', { 'Retry-After': '2', 'x-request-id': 'req_1' })
           : Response.json({ data: [], next_cursor: null }),
     });
-    return { lines, run: () => settle(extralt.extract.robots.list({ limit: 5 }).firstPage()) };
+    return { lines, run: () => settle(extralt.stores.list({ limit: 5 }).firstPage()) };
   }
 
-  const url = 'https://api.extralt.com/v1/extract/robots?limit=5';
+  const url = 'https://api.extralt.com/v1/stores?limit=5';
 
   it('logs responses at debug and retries at info, never the API key', async () => {
     const { lines, run } = logged({ logLevel: 'debug' });
     await run();
     expect(lines).toEqual([
       `debug GET ${url} -> 429 (request req_1)`,
-      'info Retrying list_robots after HTTP 429 in 2.00s',
+      'info Retrying list_stores after HTTP 429 in 2.00s',
       `debug GET ${url} -> 200 (request none)`,
     ]);
     expect(lines.join('\n')).not.toContain('test-key');
@@ -171,7 +173,7 @@ describe('logging', () => {
   it('logs only retries at info, and nothing unless enabled', async () => {
     const info = logged({ logLevel: 'info' });
     await info.run();
-    expect(info.lines).toEqual(['info Retrying list_robots after HTTP 429 in 2.00s']);
+    expect(info.lines).toEqual(['info Retrying list_stores after HTTP 429 in 2.00s']);
 
     const off = logged({});
     await off.run();
@@ -183,7 +185,7 @@ describe('logging', () => {
     try {
       const { lines, run } = logged({});
       await run();
-      expect(lines).toEqual(['info Retrying list_robots after HTTP 429 in 2.00s']);
+      expect(lines).toEqual(['info Retrying list_stores after HTTP 429 in 2.00s']);
     } finally {
       vi.unstubAllEnvs();
     }

@@ -1,6 +1,6 @@
 // The `extralt` module as README snippets see it in readme.test.ts: the real SDK, with a client
 // that answers every request with a spec-shaped response, and the values a reader brings.
-import { type ClientOptions, type Robot, type Run, Extralt as SdkExtralt } from '../src/index.js';
+import { type ClientOptions, type Run, Extralt as SdkExtralt, type Store } from '../src/index.js';
 import { example, operations, successResponse } from './spec.js';
 
 export * from '../src/index.js';
@@ -19,9 +19,9 @@ function settled(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(settled);
   if (value === null || typeof value !== 'object') return value;
   return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [
+    Object.entries(value).map(([key, child]) => [
       key,
-      key === 'next_cursor' ? null : key === 'finished' ? true : settled(item),
+      key === 'next_cursor' ? null : key === 'finished' ? true : settled(child),
     ]),
   );
 }
@@ -42,5 +42,5 @@ export class Extralt extends SdkExtralt {
 
 export const variantId = '9007199254740993';
 export const client: Extralt = new Extralt();
-export const robot: Robot = await client.extract.robots.get('robot_1');
-export const run: Run = await client.extract.runs.get('run_1');
+export const store: Store = await client.stores.get('example-store.com-US');
+export const run: Run = await client.runs.get('run_1');

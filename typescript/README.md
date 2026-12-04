@@ -21,16 +21,17 @@ import { Extralt } from 'extralt';
 
 const client = new Extralt(); // reads EXTRALT_API_KEY
 
-const robot = await client.extract.robots.create({ url: 'https://www.example.com', country: 'US' });
-const run = await client.extract.runs.create({ robot_id: robot.id, budget: 100 });
+const store = await client.stores.create({ url: 'https://www.example-store.com', country: 'US' });
+const run = await client.runs.create({ store_id: store.id, budget: 100 });
 
-for await (const capture of client.extract.captures.list({ run_id: run.id })) {
-  console.log(capture.title, capture.url);
+for await (const pdp of client.pdps.list({ run_id: run.id })) {
+  console.log(pdp.title, pdp.url);
 }
 ```
 
-Each call resolves once its work is done: the Robot is built and the Run has finished before the
-next line runs.
+Each call resolves once its work is done: the Store's crawler is built and the Run has finished
+before the next line runs. A Store is a store's website in one country, named after both, such as
+`example-store.com-US`; every Run, PDP and Analysis names it by that id.
 
 ## Configuration
 
@@ -54,41 +55,58 @@ API keys are never logged.
 `list()` returns a paginator. Iterating it fetches pages as needed:
 
 ```ts
-for await (const run of client.extract.runs.list()) {
-  console.log(run.name);
+for await (const run of client.runs.list()) {
+  console.log(run.name, run.pdps);
 }
 
-const page = await client.extract.runs.list({ limit: 50 }).firstPage();
+const page = await client.runs.list({ limit: 50 }).firstPage();
 console.log(page.data.length, page.next_cursor);
 
-for await (const page of client.extract.runs.list().pages()) {
+for await (const page of client.stores.list().pages()) {
   console.log(page.data.length);
 }
+
+const listings = await client.pdps.count({ store_id: store.id, latest: true }); // one per Listing
 ```
 
 ## Jobs
 
-Building a Robot, a Run, an Import and an Enrichment each take minutes. The call that starts one
-polls with backoff and resolves with it finished, within one hour or the `timeout` you pass.
+A Store's crawler build, a Run and an Import each take minutes. The call that starts one polls
+with backoff and resolves with it finished, within one hour or the `timeout` you pass.
 
-- A job that ends as `failed` rejects with `JobFailedError`, with the job in `.resource`. A job
-  that was stopped is returned.
-- A Robot whose build refuses its store, for example a page that doesn't sell online, ends as
-  `failed` with the kind of refusal in `refusal` and the reason in `status_reason`.
+- A Run or an Import that ends as `failed` rejects with `JobFailedError`, with the job in
+  `.resource`. A Run that was stopped is returned.
+- `stores.create()` waits while the Store's crawler is `pending` or `building` and resolves with
+  the Store once it is `ready`. A build that fails rejects with `JobFailedError`, including when
+  it refuses the store, for example a page that doesn't sell online: `crawler.refusal` holds the
+  kind of refusal and `crawler.status_reason` the reason. A Store with no build under way, its
+  crawler `none`, resolves as it is.
 - When the time runs out, `WaitTimeoutError` carries the job in `.resource`. The job keeps
   running on Extralt, and `wait()` with its id resumes waiting.
-- A Run needs a `budget`: the most Captures to produce, or `'unlimited'` to crawl until the store
-  is done or credits run out.
+- A Run needs a `budget`: the most PDPs to publish, or `'unlimited'` to read its whole Scope while
+  credits last. Its `scope` narrows the store to some pages, or to known or new products; leave
+  it out to read the whole store.
 
 ```ts
 import { JobFailedError, WaitTimeoutError } from 'extralt';
 
 try {
-  await client.extract.runs.create({ robot_id: robot.id, budget: 100 }, { timeout: 600_000 });
+  await client.runs.create(
+    { store_id: store.id, scope: { products: 'new' }, budget: 100 },
+    { timeout: 600_000 },
+  );
 } catch (error) {
-  if (error instanceof JobFailedError) console.error(error.resource.status_reason);
+  if (error instanceof JobFailedError) console.error(error.message);
   else if (error instanceof WaitTimeoutError) console.error(`${error.resource.id} is still running`);
   else throw error;
+}
+
+try {
+  await client.stores.create({ url: 'https://www.example-store.com', country: 'US' });
+} catch (error) {
+  if (!(error instanceof JobFailedError && 'crawler' in error.resource)) throw error;
+  const { refusal, status_reason } = error.resource.crawler; // refusal: such as 'not_store'
+  console.error(refusal, status_reason);
 }
 ```
 
@@ -96,53 +114,67 @@ To start a job without waiting for it, for example from a web request, pass `wai
 wait for it elsewhere with its id:
 
 ```ts
-const started = await client.extract.runs.create(
-  { robot_id: robot.id, budget: 100 },
-  { wait: false },
-);
-const finished = await client.extract.runs.wait(started.id);
+const started = await client.runs.create({ store_id: store.id, budget: 100 }, { wait: false });
+const finished = await client.runs.wait(started.id);
 ```
 
 ## Files
 
 An export resolves to a download: stream its `body`, or read it whole with `arrayBuffer()` or
-`text()`. An import takes a `Blob`, which Node.js can stream from disk.
+`text()`. An Import takes a `Blob`, which Node.js can stream from disk, and reads it into the
+Store `store_host` and `country` name, adding that Store when the organization has none.
 
 ```ts
 import { createWriteStream, openAsBlob } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-const download = await client.extract.captures.export({ run_id: run.id, format: 'parquet' });
-await pipeline(Readable.fromWeb(download.body), createWriteStream('captures.parquet'));
+const download = await client.pdps.export({ run_id: run.id, format: 'parquet' });
+await pipeline(Readable.fromWeb(download.body), createWriteStream('pdps.parquet'));
 
 const catalog = await openAsBlob('catalog.csv', { type: 'text/csv' });
-const imported = await client.extract.imports.create(catalog, { country: 'US' });
+const imported = await client.imports.create(catalog, {
+  store_host: 'example-store.com',
+  country: 'US',
+});
 ```
 
 ## Explore
 
-Explore reads the observed market: Stores, Products, Variants, Listings and Offers.
+Explore reads the observed market across the organization's Runs and Imports: Stores, Products,
+Variants, Listings and offers, their Changes, and packaged Analyses.
 
 ```ts
-for await (const change of client.explore.changes.list({ window: '1w', event: 'price_changed' })) {
+for await (const change of client.changes.list({ window: '1w', event: 'price_changed' })) {
   console.log(change.title, change.before_price, change.after_price);
 }
 
-const variant = await client.explore.variants.get(variantId);
-for await (const offer of client.explore.variants.offers(variantId)) {
+const variant = await client.variants.get(variantId);
+const offers = await client.variants.offers(variantId, { limit: 100 });
+for (const offer of offers.data) {
   console.log(offer.store_host, offer.price);
 }
 
+const markets = await client.markets
+  .list({ country: 'US', sort: 'lowest_price_asc', limit: 10 })
+  .firstPage();
+for (const market of markets.data) {
+  console.log(market.title, market.lowest_price, market.store_count);
+}
+
+const coverage = await client.coverage.get();
+console.log(coverage.totals.stores, coverage.totals.listings);
+
 const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
-const movements = client.explore.analyses.priceMovements({
+const movements = await client.analyses.priceMovements({
   from: weekAgo,
   country: 'US',
   currency: 'USD',
+  limit: 50,
 });
-const analysis = await movements.firstPage(); // summary, coverage and freshness of the whole scope
-for await (const row of movements) {
-  console.log(row.title, row.old_price, row.new_price); // every evidence row, across pages
+console.log(movements.summary, movements.coverage, movements.freshness); // the whole scope
+for (const row of movements.data) {
+  console.log(row.title, row.old_price, row.new_price); // the first `limit` evidence rows
 }
 ```
 
@@ -150,40 +182,15 @@ Times are RFC 3339 strings, such as `new Date().toISOString()`. Prices, price di
 percentages are decimal strings, which keep their exact value: convert one with `Number()` before
 comparing or adding.
 
-## SQL queries
-
-Run your own read-only SQL over the organization's Captures, Items and Explore tables.
-
-```ts
-const model = await client.query.model({ entities: ['current_offers'] }); // tables, columns, rules
-console.log(model.entities[0]?.columns.map((column) => column.name));
-
-const result = await client.query.run({
-  sql: 'SELECT currency, count() AS offers FROM extralt.current_offers GROUP BY currency',
-});
-for (const row of result.rows) {
-  console.log(row); // { currency: 'USD', offers: '1250' }
-}
-
-const download = await client.query.export({
-  sql: 'SELECT * FROM extralt.current_offers',
-  format: 'parquet',
-});
-await download.arrayBuffer(); // or stream download.body to disk
-```
-
-`run()` returns the rows that fit in one response and sets `truncated` when some were left out;
-`export()` streams every row. 64-bit integers and decimals arrive as strings.
-
 ## Webhooks
 
 A webhook endpoint receives the organization's events, such as a finished Run, whether the work
-was started from the API, the dashboard or a schedule. Register one and keep its secret:
+was started from the API, the dashboard or a Schedule. Register one and keep its secret:
 
 ```ts
 const endpoint = await client.webhooks.create({
   url: 'https://hooks.example.com/extralt',
-  event_types: ['run.completed', 'run.failed'], // leave out for every event type
+  event_types: ['run.completed', 'run.failed', 'run.changes'], // leave out for every event type
 });
 console.log(endpoint.secret); // store it: the API returns it only here
 await client.webhooks.test(endpoint.id); // sends a webhook.test event
@@ -200,8 +207,15 @@ import { verifyWebhook, WebhookVerificationError } from 'extralt';
 async function handle(request: Request, secret: string): Promise<Response> {
   try {
     const event = await verifyWebhook(await request.text(), request.headers, secret);
-    if (event.type === 'run.completed') {
-      console.log(event.data.id, event.data.status); // event.data is the Run
+    switch (event.type) {
+      case 'store.ready':
+        console.log(event.data.id, event.data.crawler.status); // event.data is the Store
+        break;
+      case 'run.completed':
+        console.log(event.data.id, event.data.pdps); // event.data is the Run
+        break;
+      default:
+        break; // an event type this endpoint does not handle
     }
     return new Response(null, { status: 204 });
   } catch (error) {
@@ -211,11 +225,18 @@ async function handle(request: Request, secret: string): Promise<Response> {
 }
 ```
 
-Answer with a 2xx status within 10 seconds; anything else is retried for about a day and a half.
-Events arrive at least once and in no guaranteed order, so deduplicate on `event.id`.
-`enrichment.changes` summarizes what an Enrichment found in `event.data.changes`. New event types
-are added within v1: keep a `default` branch that ignores a `type` you do not handle, rather than
-an exhaustive `never` check.
+Answer with a 2xx status within 10 seconds; anything else but a 410 is retried with the same body
+until the retries run out, and a 410 deletes the endpoint. Events arrive at least once and in no
+guaranteed order, so deduplicate on `event.id`.
+
+- `store.ready` and `store.failed` carry the Store, with `state` null.
+- `run.completed`, `run.stopped` and `run.failed` carry the Run; `import.completed` and
+  `import.failed` the Import.
+- `run.changes` and `import.changes` follow the final status when the Run's or Import's analytics
+  found Changes; read them with `changes.list()`.
+
+New event types are added within v1: keep a `default` branch that ignores a `type` you do not
+handle, rather than an exhaustive `never` check.
 
 ## Errors and retries
 
@@ -245,9 +266,9 @@ Pass `idempotencyKey` to retry the same logical request yourself.
 
 ## Types
 
-Every request and response type is exported by name, such as `Run`, `RunCreateParams` and
-`Schedule`. Responses are not validated at runtime, so fields and enum values the API adds within
-v1 pass through to older SDK versions.
+Every request and response type is exported by name, such as `Store`, `Run`, `RunCreateParams`
+and `Schedule`. Responses are not validated at runtime, so fields and enum values the API adds
+within v1 pass through to older SDK versions.
 
 ## Versioning
 

@@ -1,10 +1,19 @@
 import { ExtraltError } from './core/errors.js';
 import { HTTP } from './core/http.js';
 import { type Logger, type LogLevel, levelledLogger, logLevel } from './core/log.js';
-import { Enrich } from './resources/enrich.js';
-import { Explore } from './resources/explore.js';
-import { Extract } from './resources/extract.js';
-import { Query } from './resources/query.js';
+import { ActivityResource } from './resources/activity.js';
+import { Analyses } from './resources/analyses.js';
+import { Changes } from './resources/changes.js';
+import { Coverage } from './resources/coverage.js';
+import { Entities } from './resources/entities.js';
+import { FacetsResource } from './resources/facets.js';
+import { Imports } from './resources/imports.js';
+import { Markets } from './resources/markets.js';
+import { Pdps } from './resources/pdps.js';
+import { Runs } from './resources/runs.js';
+import { Schedules } from './resources/schedules.js';
+import { Stores } from './resources/stores.js';
+import { Variants } from './resources/variants.js';
 import { Webhooks } from './resources/webhooks.js';
 
 const DEFAULT_BASE_URL = 'https://api.extralt.com';
@@ -37,17 +46,26 @@ export interface ClientOptions {
  *
  * Requests that fail with a network error, 408, 429 or 5xx are retried with backoff when the
  * operation is safe to repeat; create and restart operations send an idempotency key that every
- * retry reuses.
+ * retry reuses. Time parameters are RFC 3339 strings, such as `new Date().toISOString()`.
  */
 export class Extralt {
   readonly baseURL: string;
   /** @internal */
   readonly http: HTTP;
-  readonly extract: Extract;
-  readonly enrich: Enrich;
-  readonly explore: Explore;
-  readonly query: Query;
+  readonly stores: Stores;
+  readonly runs: Runs;
+  readonly schedules: Schedules;
+  readonly pdps: Pdps;
+  readonly imports: Imports;
   readonly webhooks: Webhooks;
+  readonly activity: ActivityResource;
+  readonly analyses: Analyses;
+  readonly changes: Changes;
+  readonly coverage: Coverage;
+  readonly entities: Entities;
+  readonly facets: FacetsResource;
+  readonly markets: Markets;
+  readonly variants: Variants;
 
   constructor(options: ClientOptions = {}) {
     const apiKey = options.apiKey ?? environment('EXTRALT_API_KEY');
@@ -69,11 +87,20 @@ export class Extralt {
         options.logger,
       ),
     });
-    this.extract = new Extract(this.http);
-    this.enrich = new Enrich(this.http);
-    this.explore = new Explore(this.http);
-    this.query = new Query(this.http);
+    this.stores = new Stores(this.http);
+    this.runs = new Runs(this.http);
+    this.schedules = new Schedules(this.http);
+    this.pdps = new Pdps(this.http);
+    this.imports = new Imports(this.http);
     this.webhooks = new Webhooks(this.http);
+    this.activity = new ActivityResource(this.http);
+    this.analyses = new Analyses(this.http);
+    this.changes = new Changes(this.http);
+    this.coverage = new Coverage(this.http);
+    this.entities = new Entities(this.http);
+    this.facets = new FacetsResource(this.http);
+    this.markets = new Markets(this.http);
+    this.variants = new Variants(this.http);
   }
 }
 

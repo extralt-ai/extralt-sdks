@@ -1,3 +1,5 @@
+import type { Import, Run, Store } from '../generated/openapi.js';
+
 /** Base class for every error raised by the SDK. */
 export class ExtraltError extends Error {
   override name = 'ExtraltError';
@@ -77,15 +79,10 @@ export class InternalServerError extends APIStatusError {
   override name = 'InternalServerError';
 }
 
-/** What a Robot, Run, Import or Enrichment reports about its progress. */
-export interface Job {
-  id: string;
-  status: string;
-  finished: boolean;
-  status_reason?: string | null;
-}
+/** What the SDK waits for: a Store while its crawler builds, a Run or an Import. */
+export type Job = Store | Run | Import;
 
-/** A Robot build, Run, Import or Enrichment ended as failed. `resource` is its final state. */
+/** A Store's crawler build, a Run or an Import failed. `resource` is its final state. */
 export class JobFailedError<T extends Job = Job> extends ExtraltError {
   override name = 'JobFailedError';
   readonly resource: T;

@@ -3,20 +3,20 @@ import { Extralt, NotFoundError, verifyWebhook } from '../../dist/index.js';
 
 async function respond(request) {
   const { pathname, searchParams } = new URL(request.url);
-  if (request.method === 'GET' && pathname === '/v1/extract/robots') {
+  if (request.method === 'GET' && pathname === '/v1/stores') {
     const last = searchParams.get('cursor') === 'page-2';
     return Response.json({
-      data: [{ id: last ? 'robot_2' : 'robot_1' }],
+      data: [{ id: last ? 'b.example.com-US' : 'a.example.com-US' }],
       next_cursor: last ? null : 'page-2',
     });
   }
-  if (request.method === 'POST' && pathname === '/v1/extract/imports') {
+  if (request.method === 'POST' && pathname === '/v1/imports') {
     return Response.json(
       { id: 'import_1', status: 'completed', finished: true, received: await request.text() },
       { status: 202 },
     );
   }
-  if (request.method === 'GET' && pathname === '/v1/extract/captures/export') {
+  if (request.method === 'GET' && pathname === '/v1/pdps/export') {
     return new Response('{"id":"1"}\n', { headers: { 'Content-Type': 'application/x-ndjson' } });
   }
   return Response.json(
@@ -53,8 +53,8 @@ export async function smoke() {
   });
 
   const ids = [];
-  for await (const robot of client.extract.robots.list()) ids.push(robot.id);
-  check(ids.join() === 'robot_1,robot_2', `pagination returned ${ids}`);
+  for await (const store of client.stores.list()) ids.push(store.id);
+  check(ids.join() === 'a.example.com-US,b.example.com-US', `pagination returned ${ids}`);
 
   const upload = new ReadableStream({
     start(controller) {
@@ -62,10 +62,13 @@ export async function smoke() {
       controller.close();
     },
   });
-  const imported = await client.extract.imports.create(upload, { country: 'US' });
+  const imported = await client.imports.create(upload, {
+    store_host: 'example-store.com',
+    country: 'US',
+  });
   check(imported.received === 'sku,title\n1,Shoe\n', 'a streamed upload must arrive whole');
 
-  const exported = await client.extract.captures.export({ run_id: 'run_1', format: 'jsonl' });
+  const exported = await client.pdps.export({ run_id: 'run_1', format: 'jsonl' });
   check((await exported.text()) === '{"id":"1"}\n', 'an export must stream its body');
 
   // Signs and verifies a delivery through each runtime's Web Crypto.
@@ -83,7 +86,7 @@ export async function smoke() {
   check(event.type === 'webhook.test', 'a signed webhook must verify');
 
   try {
-    await client.extract.robots.get('missing');
+    await client.stores.get('missing.example.com-US');
   } catch (error) {
     check(error instanceof NotFoundError && error.requestId === 'req_1', `unexpected ${error}`);
     return;
