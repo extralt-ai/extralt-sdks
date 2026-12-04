@@ -229,7 +229,9 @@ export interface paths {
         };
         /**
          * List market Variants
-         * @description List current Variants with their prices and Store coverage.
+         * @description List current Variants with their prices and Store coverage. Pass `variant_id`, or pass
+         *     `country` with at least one of `category_id`, `brand` and `store_id`; blank values count as
+         *     absent. With `variant_id`, the other filters are optional and narrow its markets.
          */
         get: operations["list_market_variants"];
         put?: never;
@@ -5899,10 +5901,22 @@ export interface operations {
     list_market_variants: {
         parameters: {
             query?: {
+                /**
+                 * @description Only the Variants of this brand. Without `variant_id`, pass it, `category_id` or
+                 *     `store_id` with `country`.
+                 */
                 brand?: string;
+                /**
+                 * @description Only the Variants of this category. Without `variant_id`, pass it, `brand` or `store_id`
+                 *     with `country`.
+                 */
                 category_id?: string;
                 /** @description Exact physical condition to compare; defaults to new. */
                 condition?: components["schemas"]["OfferCondition"];
+                /**
+                 * @description Only the markets of this country. Required without `variant_id`, with at least one of
+                 *     `category_id`, `brand` and `store_id`.
+                 */
                 country?: components["schemas"]["CountryCode"];
                 /** @description Opaque forward-only cursor returned as `next_cursor`; keep every filter and sort unchanged. */
                 cursor?: string;
@@ -5910,9 +5924,14 @@ export interface operations {
                 sort?: components["schemas"]["MarketVariantSort"];
                 /**
                  * @description Keeps the markets in which this Store has a current offer of the condition, whatever its
-                 *     availability; their prices and counts still cover every Store of the country.
+                 *     availability; their prices and counts still cover every Store of the country. Without
+                 *     `variant_id`, pass it, `category_id` or `brand` with `country`.
                  */
                 store_id?: string;
+                /**
+                 * @description Only this Variant's markets, in every country and currency the other filters leave.
+                 *     Enough on its own; greater than 0.
+                 */
                 variant_id?: string;
             };
             header?: never;

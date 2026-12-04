@@ -7604,7 +7604,7 @@
   "info": {
     "description": "Stable v1 API for product data extraction and ecommerce intelligence. Authentication is required for every API endpoint using an organization-bound Bearer API key. Mutating create/restart operations require an Idempotency-Key header.\n\nCompatible agents can use the same customer-facing capabilities through [Extralt MCP](https://extralt.com/docs/guides/using-mcp). MCP authenticates with the same API keys and publishes tool schemas separately from this REST contract.\n\n[Back to extralt.com](https://extralt.com)",
     "title": "Extralt API",
-    "version": "2.0.0"
+    "version": "2.0.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -10496,7 +10496,7 @@
     },
     "/v1/markets": {
       "get": {
-        "description": "List current Variants with their prices and Store coverage.",
+        "description": "List current Variants with their prices and Store coverage. Pass `variant_id`, or pass\n`country` with at least one of `category_id`, `brand` and `store_id`; blank values count as\nabsent. With `variant_id`, the other filters are optional and narrow its markets.",
         "operationId": "list_market_variants",
         "parameters": [
           {
@@ -10532,6 +10532,7 @@
             }
           },
           {
+            "description": "Only the markets of this country. Required without `variant_id`, with at least one of\n`category_id`, `brand` and `store_id`.",
             "in": "query",
             "name": "country",
             "required": false,
@@ -10549,6 +10550,7 @@
             }
           },
           {
+            "description": "Only the Variants of this category. Without `variant_id`, pass it, `brand` or `store_id`\nwith `country`.",
             "in": "query",
             "name": "category_id",
             "required": false,
@@ -10560,6 +10562,7 @@
             }
           },
           {
+            "description": "Only the Variants of this brand. Without `variant_id`, pass it, `category_id` or\n`store_id` with `country`.",
             "in": "query",
             "name": "brand",
             "required": false,
@@ -10571,7 +10574,7 @@
             }
           },
           {
-            "description": "Keeps the markets in which this Store has a current offer of the condition, whatever its\navailability; their prices and counts still cover every Store of the country.",
+            "description": "Keeps the markets in which this Store has a current offer of the condition, whatever its\navailability; their prices and counts still cover every Store of the country. Without\n`variant_id`, pass it, `category_id` or `brand` with `country`.",
             "in": "query",
             "name": "store_id",
             "required": false,
@@ -10583,6 +10586,7 @@
             }
           },
           {
+            "description": "Only this Variant's markets, in every country and currency the other filters leave.\nEnough on its own; greater than 0.",
             "in": "query",
             "name": "variant_id",
             "required": false,
