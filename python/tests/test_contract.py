@@ -12,7 +12,9 @@ import pytest
 from pydantic import BaseModel
 
 from extralt import AsyncExtralt, Extralt
-from extralt.types import Cadence
+from extralt._async._resource import AsyncResource
+from extralt._sync._resource import Resource
+from extralt.types import Cadence, Scope
 
 from . import spec
 
@@ -20,19 +22,14 @@ from . import spec
 def sdk_methods(client: Extralt | AsyncExtralt) -> dict[str, str]:
     """Operation ID to the SDK method that exposes it."""
     found: dict[str, str] = {}
-
-    def collect(path: str, resource: object) -> None:
+    for resource_name, resource in vars(client).items():
+        if not isinstance(resource, (Resource, AsyncResource)):
+            continue
         for name, member in inspect.getmembers(type(resource)):
             operation_id = getattr(member, "__extralt_operation__", None)
             if operation_id:
                 assert operation_id not in found, f"{operation_id} has two methods"
-                found[operation_id] = f"{path}.{name}"
-
-    for area in ("extract", "enrich", "explore"):
-        for resource_name, resource in vars(getattr(client, area)).items():
-            collect(f"{area}.{resource_name}", resource)
-    collect("query", client.query)
-    collect("webhooks", client.webhooks)
+                found[operation_id] = f"{resource_name}.{name}"
     return found
 
 
@@ -45,77 +42,78 @@ START = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 
 Call = Callable[[Extralt], Any]
 CALLS: dict[str, Call] = {
-    "create_robot": lambda c: c.extract.robots.create(
-        url="https://example.com", country="US", wait=False
+    "create_store": lambda c: c.stores.create(
+        url="https://www.example-store.com", country="US", own=True, wait=False
     ),
-    "list_robots": lambda c: c.extract.robots.list(limit=10).first_page(),
-    "get_robot": lambda c: c.extract.robots.get("robot_1"),
-    "delete_robot": lambda c: c.extract.robots.delete("robot_1"),
-    "create_run": lambda c: c.extract.runs.create(
-        robot_id="robot_1",
-        start_urls=["https://example.com/a"],
+    "list_stores": lambda c: c.stores.list(max_staleness_days=30, limit=10).first_page(),
+    "get_store": lambda c: c.stores.get("example-store.com-US", max_staleness_days=7),
+    "update_store": lambda c: c.stores.update("example-store.com-US", own=False),
+    "untrack_store": lambda c: c.stores.untrack("example-store.com-US"),
+    "create_run": lambda c: c.runs.create(
+        store_id="example-store.com-US",
+        scope=Scope(pages=["https://www.example-store.com/collections/running"]),
         budget=5,
-        auto_enrich=True,
         wait=False,
     ),
-    "list_runs": lambda c: c.extract.runs.list(
+    "list_runs": lambda c: c.runs.list(
         finished_since="2026-01-31T00:00:00Z", limit=10, cursor="c"
     ).first_page(),
-    "get_run": lambda c: c.extract.runs.get("run_1"),
-    "restart_run": lambda c: c.extract.runs.restart("run_1", budget=3, wait=False),
-    "stop_run": lambda c: c.extract.runs.stop("run_1"),
-    "create_schedule": lambda c: c.extract.schedules.create(
-        robot_id="robot_1",
+    "get_run": lambda c: c.runs.get("run_1"),
+    "restart_run": lambda c: c.runs.restart("run_1", budget=3, wait=False),
+    "stop_run": lambda c: c.runs.stop("run_1"),
+    "create_schedule": lambda c: c.schedules.create(
+        store_id="example-store.com-US",
         cadence=Cadence(interval_amount=1, interval_unit="day"),
         name="Daily",
+        scope={"products": "known", "not_read_within_hours": 24},
         budget=10,
     ),
-    "list_schedules": lambda c: c.extract.schedules.list().first_page(),
-    "get_schedule": lambda c: c.extract.schedules.get("schedule_1"),
-    "update_schedule": lambda c: c.extract.schedules.update(
-        "schedule_1", cadence={"interval_amount": 2, "interval_unit": "week"}, budget="unlimited"
+    "list_schedules": lambda c: c.schedules.list().first_page(),
+    "get_schedule": lambda c: c.schedules.get("schedule_1"),
+    "update_schedule": lambda c: c.schedules.update(
+        "schedule_1",
+        cadence={"interval_amount": 2, "interval_unit": "week"},
+        scope={},
+        budget="unlimited",
     ),
-    "pause_schedule": lambda c: c.extract.schedules.pause("schedule_1"),
-    "resume_schedule": lambda c: c.extract.schedules.resume("schedule_1"),
-    "delete_schedule": lambda c: c.extract.schedules.delete("schedule_1"),
-    "list_captures": lambda c: c.extract.captures.list(run_id="run_1").first_page(),
-    "count_captures": lambda c: c.extract.captures.count(import_id="import_1"),
-    "export_captures": lambda c: _export(c),
-    "export_items": lambda c: _export_items(c),
-    "create_import": lambda c: c.extract.imports.create(
-        b"sku,title\n1,Shoe\n", file_name="catalog.csv", country="US", wait=False
+    "pause_schedule": lambda c: c.schedules.pause("schedule_1"),
+    "resume_schedule": lambda c: c.schedules.resume("schedule_1"),
+    "delete_schedule": lambda c: c.schedules.delete("schedule_1"),
+    "list_pdps": lambda c: c.pdps.list(run_id="run_1", latest=True, limit=10).first_page(),
+    "count_pdps": lambda c: c.pdps.count(store_id="example-store.com-US"),
+    "export_pdps": lambda c: _export(c),
+    "get_pdp": lambda c: c.pdps.get("234070802181193728"),
+    "list_pdp_raw": lambda c: c.pdps.list_raw("234070802181193728"),
+    "get_pdp_raw": lambda c: c.pdps.get_raw("234070802181193728", "page"),
+    "create_import": lambda c: c.imports.create(
+        b"sku,title\n1,Shoe\n",
+        store_host="www.example-store.com",
+        file_name="catalog.csv",
+        country="US",
+        wait=False,
     ),
-    "get_import": lambda c: c.extract.imports.get("import_1"),
-    "start_enrichment": lambda c: c.enrich.enrichments.start(
-        source={"kind": "run", "id": "run_1"}, budget=50, wait=False
+    "get_import": lambda c: c.imports.get("import_1"),
+    "get_coverage": lambda c: c.coverage.get(),
+    "get_facets": lambda c: c.facets.get(country="US", condition="new", limit=20),
+    "get_activity": lambda c: c.activity.get(from_=START, bucket="day"),
+    "list_activity_events": lambda c: c.activity.events(
+        from_="2026-01-01T00:00:00Z", to="2026-01-08T00:00:00Z", kind="price_decrease", limit=5
     ),
-    "list_enrichments": lambda c: c.enrich.enrichments.list(
-        source_id="run_1", limit=10
+    "search_entities": lambda c: c.entities.search(kind="listing", search="shoe"),
+    "list_changes": lambda c: c.changes.list(
+        window="1d",
+        to=START,
+        event="price_changed",
+        exclude_added=True,
+        condition="unknown",
+        limit=50,
     ).first_page(),
-    "get_enrichment": lambda c: c.enrich.enrichments.get("enrichment_1"),
-    "stop_enrichment": lambda c: c.enrich.enrichments.stop("enrichment_1"),
-    "list_items": lambda c: c.enrich.items.list(enrichment_id="enrichment_1").first_page(),
-    "get_item": lambda c: c.enrich.items.get("1", enrichment_id="enrichment_1"),
-    "get_overview": lambda c: c.explore.overview.get(),
-    "get_facets": lambda c: c.explore.facets.get(country="US", condition="new", limit=20),
-    "get_activity": lambda c: c.explore.activity.get(from_=START, bucket="day"),
-    "list_activity_events": lambda c: c.explore.activity.events(
-        from_="2026-01-01T00:00:00Z", to="2026-01-08T00:00:00Z", kind="new_low", limit=5
-    ),
-    "list_stores": lambda c: c.explore.stores.list(max_staleness_days=30),
-    "lookup_entities": lambda c: c.explore.entities.lookup(kind="listing", search="shoe"),
-    "get_relationships": lambda c: c.explore.relationships.get(
-        from_=START, to=START + dt.timedelta(days=7)
-    ),
-    "list_changes": lambda c: c.explore.changes.list(
-        window="1d", to=START, event="price_changed", condition="unknown", limit=50
-    ).first_page(),
-    "list_market_variants": lambda c: c.explore.markets.list(
+    "list_market_variants": lambda c: c.markets.list(
         country="US", sort="lowest_price_asc", limit=25
     ).first_page(),
-    "get_variant": lambda c: c.explore.variants.get("9007199254740993"),
-    "list_variant_offers": lambda c: c.explore.variants.offers("1", limit=25).first_page(),
-    "list_variant_history": lambda c: c.explore.variants.history(
+    "get_variant": lambda c: c.variants.get("9007199254740993"),
+    "list_variant_offers": lambda c: c.variants.offers("1", limit=25),
+    "list_variant_history": lambda c: c.variants.history(
         "1",
         from_=START,
         to=START + dt.timedelta(days=30),
@@ -124,7 +122,7 @@ CALLS: dict[str, Call] = {
         condition="new",
         interval="raw",
     ).first_page(),
-    "get_variant_price_series": lambda c: c.explore.variants.price_series(
+    "get_variant_price_series": lambda c: c.variants.price_series(
         "1",
         from_=START,
         to=START + dt.timedelta(days=30),
@@ -132,24 +130,23 @@ CALLS: dict[str, Call] = {
         currency="USD",
         condition="new",
     ),
-    "analyze_price_position": lambda c: c.explore.analyses.price_position(
-        reference_store_id="store_1", country="US", currency="USD"
-    ).first_page(),
-    "analyze_price_movements": lambda c: c.explore.analyses.price_movements(
+    "analyze_price_position": lambda c: c.analyses.price_position(
+        reference_store_id="example-store.com-US", country="US", currency="USD"
+    ),
+    "analyze_price_movements": lambda c: c.analyses.price_movements(
         from_=START, country="US", currency="USD", sort="absolute_change_desc"
-    ).first_page(),
-    "analyze_availability_changes": lambda c: c.explore.analyses.availability_changes(
+    ),
+    "analyze_availability_changes": lambda c: c.analyses.availability_changes(
         from_=START, country="US", condition="new"
-    ).first_page(),
-    "analyze_assortment_overlap": lambda c: c.explore.analyses.assortment_overlap(
-        reference_store_id="store_1", comparison_store_id="store_2", country="US"
-    ).first_page(),
-    "run_query": lambda c: c.query.run("SELECT count() FROM extralt.current_offers"),
-    "export_query": lambda c: _export_query(c),
-    "get_query_model": lambda c: c.query.model(entities=["listings", "current_offers"]),
+    ),
+    "analyze_assortment_overlap": lambda c: c.analyses.assortment_overlap(
+        reference_store_id="example-store.com-US",
+        comparison_store_id="example-outlet.com-US",
+        country="US",
+    ),
     "create_webhook": lambda c: c.webhooks.create(
         url="https://hooks.example.com/extralt",
-        event_types=["run.completed", "run.failed"],
+        event_types=["store.failed", "run.completed", "run.changes"],
         description="Price alerts workflow",
     ),
     "list_webhooks": lambda c: c.webhooks.list(),
@@ -160,17 +157,7 @@ CALLS: dict[str, Call] = {
 
 
 def _export(client: Extralt) -> bytes:
-    with client.extract.captures.export(run_id="run_1", format="jsonl") as stream:
-        return b"".join(stream.iter_bytes())
-
-
-def _export_items(client: Extralt) -> bytes:
-    with client.enrich.items.export(enrichment_id="enrichment_1", format="jsonl") as stream:
-        return b"".join(stream.iter_bytes())
-
-
-def _export_query(client: Extralt) -> bytes:
-    with client.query.export("SELECT id FROM extralt.listings", format="jsonl") as stream:
+    with client.pdps.export(run_id="run_1", format="jsonl", include_raw=True) as stream:
         return b"".join(stream.iter_bytes())
 
 

@@ -9,10 +9,20 @@ import httpx
 from .._base import configure_logging, default_headers, resolve_api_key, validate_base_url
 from .._constants import DEFAULT_BASE_URL, DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT
 from ._http import SyncHTTP
-from .resources.enrich import Enrich
-from .resources.explore import Explore
-from .resources.extract import Extract
-from .resources.query import Query
+from .resources.explore import (
+    Activity,
+    Analyses,
+    Changes,
+    Coverage,
+    Entities,
+    Facets,
+    Markets,
+    Variants,
+)
+from .resources.imports import Imports
+from .resources.pdps import Pdps
+from .resources.runs import Runs, Schedules
+from .resources.stores import Stores
 from .resources.webhooks import Webhooks
 
 
@@ -43,11 +53,20 @@ class Extralt:
             max_retries=max_retries,
             http_client=http_client,
         )
-        self.extract = Extract(self._http)
-        self.enrich = Enrich(self._http)
-        self.explore = Explore(self._http)
-        self.query = Query(self._http)
+        self.stores = Stores(self._http)
+        self.runs = Runs(self._http)
+        self.schedules = Schedules(self._http)
+        self.pdps = Pdps(self._http)
+        self.imports = Imports(self._http)
         self.webhooks = Webhooks(self._http)
+        self.activity = Activity(self._http)
+        self.analyses = Analyses(self._http)
+        self.changes = Changes(self._http)
+        self.coverage = Coverage(self._http)
+        self.entities = Entities(self._http)
+        self.facets = Facets(self._http)
+        self.markets = Markets(self._http)
+        self.variants = Variants(self._http)
 
     def close(self) -> None:
         self._http.close()

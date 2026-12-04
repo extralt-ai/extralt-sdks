@@ -10,10 +10,11 @@ import time
 import pytest
 
 from extralt import WebhookVerificationError, verify_webhook
-from extralt.types import Enrichment, Run
+from extralt.types import Import, Run, Store
 from extralt.webhooks import (
-    EnrichmentWebhookEvent,
+    ImportWebhookEvent,
     RunWebhookEvent,
+    StoreWebhookEvent,
     TestWebhookEvent,
     UnknownWebhookEvent,
 )
@@ -41,8 +42,8 @@ def event(type_: str, data: object) -> str:
     )
 
 
-def run_data() -> dict[str, object]:
-    _, schema = spec.success_response("get_run")
+def data(operation_id: str) -> dict[str, object]:
+    _, schema = spec.success_response(operation_id)
     assert schema is not None
     return spec.example(schema)
 
@@ -62,14 +63,33 @@ def test_matches_the_standard_webhooks_reference_signature(
         verify_webhook('{"test": 2432232315}', headers, SECRET)
 
 
-def test_returns_a_typed_run_event() -> None:
-    body = event("run.completed", run_data())
+@pytest.mark.parametrize("type_", ["run.completed", "run.changes"])
+def test_returns_a_typed_run_event(type_: str) -> None:
+    body = event(type_, data("get_run"))
     verified = verify_webhook(body.encode(), signed(body), SECRET)
     assert isinstance(verified, RunWebhookEvent)
-    assert verified.type == "run.completed"
+    assert verified.type == type_
     assert verified.created_at == dt.datetime(2026, 10, 12, 10, 40, 50, tzinfo=dt.UTC)
     assert isinstance(verified.data, Run)
-    assert verified.data.id == run_data()["id"]
+    assert verified.data.id == data("get_run")["id"]
+
+
+def test_returns_a_failed_store_event_with_its_refusal() -> None:
+    crawler = spec.example(spec.components()["schemas"]["StoreCrawler"])
+    crawler = {**crawler, "status": "failed", "refusal": "not_store"}
+    body = event("store.failed", {**data("get_store"), "crawler": crawler, "state": None})
+    verified = verify_webhook(body, signed(body), SECRET)
+    assert isinstance(verified, StoreWebhookEvent)
+    assert isinstance(verified.data, Store)
+    assert verified.data.crawler.refusal == "not_store"
+    assert verified.data.state is None
+
+
+def test_returns_a_typed_import_event() -> None:
+    body = event("import.changes", data("get_import"))
+    verified = verify_webhook(body, signed(body), SECRET)
+    assert isinstance(verified, ImportWebhookEvent)
+    assert isinstance(verified.data, Import)
 
 
 def test_returns_the_test_event() -> None:
@@ -79,24 +99,12 @@ def test_returns_the_test_event() -> None:
     assert verified.data.webhook_id == "webhook_1"
 
 
-def test_returns_the_changes_summary_as_an_enrichment_event() -> None:
-    _, schema = spec.success_response("get_enrichment")
-    assert schema is not None
-    changes = {"price_decreases": 12, "listings_added": 0}
-    body = event("enrichment.changes", {**spec.example(schema), "changes": changes})
-    verified = verify_webhook(body, signed(body), SECRET)
-    assert isinstance(verified, EnrichmentWebhookEvent)
-    assert isinstance(verified.data, Enrichment)
-    assert verified.data.changes is not None
-    assert verified.data.changes.price_decreases == 12
-
-
 def test_keeps_event_types_added_later_readable() -> None:
-    body = event("store.updated", {"store_id": "store_1"})
+    body = event("schedule.paused", {"schedule_id": "schedule_1"})
     verified = verify_webhook(body, signed(body), SECRET)
     assert isinstance(verified, UnknownWebhookEvent)
-    assert verified.type == "store.updated"
-    assert verified.data == {"store_id": "store_1"}
+    assert verified.type == "schedule.paused"
+    assert verified.data == {"schedule_id": "schedule_1"}
 
 
 def test_reads_headers_in_any_case_and_any_matching_signature() -> None:

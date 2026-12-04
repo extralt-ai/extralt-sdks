@@ -96,7 +96,11 @@ NOT_GIVEN = NotGiven()
 
 
 Budget = int | Literal["unlimited"]
-"""A number of Captures, or `"unlimited"` to crawl until the store is done or credits run out."""
+"""The most PDPs to publish, or `"unlimited"` to crawl until the store is done or credits run
+out."""
+
+Timestamp = dt.datetime | str
+"""An aware `datetime` or an RFC 3339 string such as `2026-01-31T00:00:00Z`."""
 
 
 def budget_limit(budget: Budget) -> int | None:
@@ -106,7 +110,7 @@ def budget_limit(budget: Budget) -> int | None:
         return None
     if isinstance(budget, int) and not isinstance(budget, bool):
         return budget
-    raise TypeError(f'budget must be a number of Captures or "unlimited", not {budget!r}')
+    raise TypeError(f'budget must be a number of PDPs or "unlimited", not {budget!r}')
 
 
 def json_body(values: Mapping[str, Any]) -> dict[str, Any]:

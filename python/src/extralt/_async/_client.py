@@ -8,10 +8,20 @@ import httpx
 from .._base import configure_logging, default_headers, resolve_api_key, validate_base_url
 from .._constants import DEFAULT_BASE_URL, DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT
 from ._http import AsyncHTTP
-from .resources.enrich import AsyncEnrich
-from .resources.explore import AsyncExplore
-from .resources.extract import AsyncExtract
-from .resources.query import AsyncQuery
+from .resources.explore import (
+    AsyncActivity,
+    AsyncAnalyses,
+    AsyncChanges,
+    AsyncCoverage,
+    AsyncEntities,
+    AsyncFacets,
+    AsyncMarkets,
+    AsyncVariants,
+)
+from .resources.imports import AsyncImports
+from .resources.pdps import AsyncPdps
+from .resources.runs import AsyncRuns, AsyncSchedules
+from .resources.stores import AsyncStores
 from .resources.webhooks import AsyncWebhooks
 
 
@@ -42,11 +52,20 @@ class AsyncExtralt:
             max_retries=max_retries,
             http_client=http_client,
         )
-        self.extract = AsyncExtract(self._http)
-        self.enrich = AsyncEnrich(self._http)
-        self.explore = AsyncExplore(self._http)
-        self.query = AsyncQuery(self._http)
+        self.stores = AsyncStores(self._http)
+        self.runs = AsyncRuns(self._http)
+        self.schedules = AsyncSchedules(self._http)
+        self.pdps = AsyncPdps(self._http)
+        self.imports = AsyncImports(self._http)
         self.webhooks = AsyncWebhooks(self._http)
+        self.activity = AsyncActivity(self._http)
+        self.analyses = AsyncAnalyses(self._http)
+        self.changes = AsyncChanges(self._http)
+        self.coverage = AsyncCoverage(self._http)
+        self.entities = AsyncEntities(self._http)
+        self.facets = AsyncFacets(self._http)
+        self.markets = AsyncMarkets(self._http)
+        self.variants = AsyncVariants(self._http)
 
     async def aclose(self) -> None:
         await self._http.aclose()

@@ -1,15 +1,15 @@
 from __future__ import annotations
 
-import datetime as dt
-
+# `Activity` and `Facets` are named through `types`: the sync rewrite drops the `Async` prefix of
+# the resources, whose names would shadow them.
+from ... import types
+from ..._base import Timestamp
 from ..._operation import operation
 from ...types import (
     ActivityEventList,
     ActivityInterval,
     ActivityKind,
     AssortmentOverlapAnalysis,
-    AssortmentOverlapRow,
-    AvailabilityChangeRow,
     AvailabilityChangesAnalysis,
     Change,
     ChangeEntity,
@@ -17,92 +17,27 @@ from ...types import (
     ChangePage,
     ChangeWindow,
     CountryCode,
+    CoverageSummary,
     CurrencyCode,
     EntityKind,
     EntityLookup,
-    ExploreActivity,
-    ExploreFacets,
-    ExploreOverview,
-    ExploreStores,
     HistoryInterval,
     MarketVariant,
     MarketVariantPage,
     MarketVariantSort,
     ObservedSort,
-    Offer,
     OfferCondition,
     OfferPage,
-    PriceMovementRow,
     PriceMovementsAnalysis,
     PriceMovementSort,
     PricePositionAnalysis,
-    PricePositionRow,
-    RelationshipGraph,
     Variant,
     VariantHistoryPage,
     VariantHistoryPoint,
     VariantPriceSeries,
 )
-from .._http import AsyncHTTP
 from .._pagination import AsyncPaginator
 from .._resource import AsyncResource
-
-Timestamp = dt.datetime | str
-"""An aware `datetime` or an RFC 3339 string such as `2026-01-31T00:00:00Z`."""
-
-
-class AsyncExplore:
-    """Observed market evidence over Stores, Products, Variants, Listings and Offers."""
-
-    def __init__(self, http: AsyncHTTP) -> None:
-        self.overview = AsyncOverview(http)
-        self.facets = AsyncFacets(http)
-        self.activity = AsyncActivity(http)
-        self.stores = AsyncStores(http)
-        self.entities = AsyncEntities(http)
-        self.relationships = AsyncRelationships(http)
-        self.changes = AsyncChanges(http)
-        self.markets = AsyncMarkets(http)
-        self.variants = AsyncVariants(http)
-        self.analyses = AsyncAnalyses(http)
-
-
-class AsyncOverview(AsyncResource):
-    @operation("get_overview")
-    async def get(self, *, timeout: float | None = None) -> ExploreOverview:
-        """Totals and coverage by country, category and Store."""
-        return await self._call("get_overview", ExploreOverview, timeout=timeout)
-
-
-class AsyncFacets(AsyncResource):
-    @operation("get_facets")
-    async def get(
-        self,
-        *,
-        country: CountryCode | None = None,
-        currency: CurrencyCode | None = None,
-        condition: OfferCondition | None = None,
-        category_id: str | None = None,
-        brand: str | None = None,
-        store_id: str | None = None,
-        limit: int | None = None,
-        timeout: float | None = None,
-    ) -> ExploreFacets:
-        """Filter values available within a scope, `limit` per dimension."""
-        return await self._call(
-            "get_facets",
-            ExploreFacets,
-            params={
-                "country": country,
-                "currency": currency,
-                "condition": condition,
-                "category_id": category_id,
-                "brand": brand,
-                "store_id": store_id,
-                "limit": limit,
-            },
-            timeout=timeout,
-        )
 
 
 class AsyncActivity(AsyncResource):
@@ -114,11 +49,12 @@ class AsyncActivity(AsyncResource):
         bucket: ActivityInterval,
         to: Timestamp | None = None,
         timeout: float | None = None,
-    ) -> ExploreActivity:
-        """Counts of price, availability and Listing events between `from_` and `to` (now)."""
+    ) -> types.Activity:
+        """Counts of price, availability and Listing events between `from_` and `to` (now), at
+        most 90 days."""
         return await self._call(
             "get_activity",
-            ExploreActivity,
+            types.Activity,
             params={"from": from_, "to": to, "bucket": bucket},
             timeout=timeout,
         )
@@ -143,54 +79,129 @@ class AsyncActivity(AsyncResource):
         )
 
 
-class AsyncStores(AsyncResource):
-    @operation("list_stores")
-    async def list(
-        self, *, max_staleness_days: int | None = None, timeout: float | None = None
-    ) -> ExploreStores:
-        """Every observed Store with its current state, and per-country totals."""
+class AsyncAnalyses(AsyncResource):
+    """Packaged Analyses. Each returns the Analysis: its summary, coverage and freshness describe
+    the whole scope, and `data` holds up to `limit` evidence rows."""
+
+    @operation("analyze_price_position")
+    async def price_position(
+        self,
+        *,
+        reference_store_id: str,
+        country: CountryCode,
+        currency: CurrencyCode,
+        condition: OfferCondition | None = None,
+        category_id: str | None = None,
+        brand: str | None = None,
+        max_staleness_days: int | None = None,
+        limit: int | None = None,
+        timeout: float | None = None,
+    ) -> PricePositionAnalysis:
+        """Each current Variant's price at the reference Store against its competitors."""
         return await self._call(
-            "list_stores",
-            ExploreStores,
-            params={"max_staleness_days": max_staleness_days},
+            "analyze_price_position",
+            PricePositionAnalysis,
+            params={
+                "reference_store_id": reference_store_id,
+                "country": country,
+                "currency": currency,
+                "condition": condition,
+                "category_id": category_id,
+                "brand": brand,
+                "max_staleness_days": max_staleness_days,
+                "limit": limit,
+            },
             timeout=timeout,
         )
 
-
-class AsyncEntities(AsyncResource):
-    @operation("lookup_entities")
-    async def lookup(
+    @operation("analyze_price_movements")
+    async def price_movements(
         self,
         *,
-        kind: EntityKind,
-        search: str | None = None,
-        id: str | None = None,
-        variant_id: str | None = None,
+        from_: Timestamp,
+        country: CountryCode,
+        currency: CurrencyCode,
+        condition: OfferCondition | None = None,
+        store_id: str | None = None,
+        category_id: str | None = None,
+        brand: str | None = None,
+        sort: PriceMovementSort | None = None,
+        limit: int | None = None,
         timeout: float | None = None,
-    ) -> EntityLookup:
-        """Finds Store, Product, Variant or Listing ids by text, or resolves one `id`."""
+    ) -> PriceMovementsAnalysis:
+        """Net price change of each Listing/seller series since `from_`, at most 90 days ago."""
         return await self._call(
-            "lookup_entities",
-            EntityLookup,
-            params={"kind": kind, "search": search, "id": id, "variant_id": variant_id},
+            "analyze_price_movements",
+            PriceMovementsAnalysis,
+            params={
+                "from": from_,
+                "country": country,
+                "currency": currency,
+                "condition": condition,
+                "store_id": store_id,
+                "category_id": category_id,
+                "brand": brand,
+                "sort": sort,
+                "limit": limit,
+            },
             timeout=timeout,
         )
 
-
-class AsyncRelationships(AsyncResource):
-    @operation("get_relationships")
-    async def get(
+    @operation("analyze_availability_changes")
+    async def availability_changes(
         self,
         *,
-        from_: Timestamp | None = None,
-        to: Timestamp | None = None,
+        from_: Timestamp,
+        country: CountryCode,
+        condition: OfferCondition | None = None,
+        store_id: str | None = None,
+        category_id: str | None = None,
+        brand: str | None = None,
+        limit: int | None = None,
         timeout: float | None = None,
-    ) -> RelationshipGraph:
-        """Product, Variant, Listing and Offer counts, for all evidence or one time range."""
+    ) -> AvailabilityChangesAnalysis:
+        """Current availability of each offer series and its net change since `from_`."""
         return await self._call(
-            "get_relationships",
-            RelationshipGraph,
-            params={"from": from_, "to": to},
+            "analyze_availability_changes",
+            AvailabilityChangesAnalysis,
+            params={
+                "from": from_,
+                "country": country,
+                "condition": condition,
+                "store_id": store_id,
+                "category_id": category_id,
+                "brand": brand,
+                "limit": limit,
+            },
+            timeout=timeout,
+        )
+
+    @operation("analyze_assortment_overlap")
+    async def assortment_overlap(
+        self,
+        *,
+        reference_store_id: str,
+        comparison_store_id: str,
+        country: CountryCode,
+        category_id: str | None = None,
+        brand: str | None = None,
+        max_staleness_days: int | None = None,
+        limit: int | None = None,
+        timeout: float | None = None,
+    ) -> AssortmentOverlapAnalysis:
+        """Variants the two Stores share or carry alone, excluding stale Listings."""
+        return await self._call(
+            "analyze_assortment_overlap",
+            AssortmentOverlapAnalysis,
+            params={
+                "reference_store_id": reference_store_id,
+                "comparison_store_id": comparison_store_id,
+                "country": country,
+                "category_id": category_id,
+                "brand": brand,
+                "max_staleness_days": max_staleness_days,
+                "limit": limit,
+            },
             timeout=timeout,
         )
 
@@ -204,6 +215,8 @@ class AsyncChanges(AsyncResource):
         to: Timestamp | None = None,
         entity: ChangeEntity | None = None,
         event: ChangeEvent | None = None,
+        exclude_added: bool | None = None,
+        include_implied: bool | None = None,
         product_id: str | None = None,
         variant_id: str | None = None,
         listing_id: str | None = None,
@@ -219,7 +232,9 @@ class AsyncChanges(AsyncResource):
         """Changes observed in the `window` ending at `to` (now).
 
         Every page carries the full-scope `count` and `summary`. Pass the first page's `to` to
-        later calls to keep the window fixed.
+        later calls to keep the window fixed. `exclude_added=True` leaves out additions, to show
+        what changed on known Listings, SKUs and offers; `include_implied=True` adds the Changes
+        a Listing's or SKU's own Change stands for.
         """
         return AsyncPaginator(
             self._http,
@@ -231,6 +246,8 @@ class AsyncChanges(AsyncResource):
                 "to": to,
                 "entity": entity,
                 "event": event,
+                "exclude_added": exclude_added,
+                "include_implied": include_implied,
                 "product_id": product_id,
                 "variant_id": variant_id,
                 "listing_id": listing_id,
@@ -243,6 +260,64 @@ class AsyncChanges(AsyncResource):
                 "limit": limit,
                 "cursor": cursor,
             },
+        )
+
+
+class AsyncCoverage(AsyncResource):
+    @operation("get_coverage")
+    async def get(self, *, timeout: float | None = None) -> CoverageSummary:
+        """Totals and coverage by country, category and Store."""
+        return await self._call("get_coverage", CoverageSummary, timeout=timeout)
+
+
+class AsyncEntities(AsyncResource):
+    @operation("search_entities")
+    async def search(
+        self,
+        *,
+        kind: EntityKind,
+        search: str | None = None,
+        id: str | None = None,
+        variant_id: str | None = None,
+        timeout: float | None = None,
+    ) -> EntityLookup:
+        """Finds Store, Product, Variant or Listing ids by text, or resolves one `id`."""
+        return await self._call(
+            "search_entities",
+            EntityLookup,
+            params={"kind": kind, "search": search, "id": id, "variant_id": variant_id},
+            timeout=timeout,
+        )
+
+
+class AsyncFacets(AsyncResource):
+    @operation("get_facets")
+    async def get(
+        self,
+        *,
+        country: CountryCode | None = None,
+        currency: CurrencyCode | None = None,
+        condition: OfferCondition | None = None,
+        category_id: str | None = None,
+        brand: str | None = None,
+        store_id: str | None = None,
+        limit: int | None = None,
+        timeout: float | None = None,
+    ) -> types.Facets:
+        """Filter values available within a scope, `limit` per dimension."""
+        return await self._call(
+            "get_facets",
+            types.Facets,
+            params={
+                "country": country,
+                "currency": currency,
+                "condition": condition,
+                "category_id": category_id,
+                "brand": brand,
+                "store_id": store_id,
+                "limit": limit,
+            },
+            timeout=timeout,
         )
 
 
@@ -290,17 +365,17 @@ class AsyncVariants(AsyncResource):
         )
 
     @operation("list_variant_offers")
-    def offers(
-        self, variant_id: str, *, limit: int | None = None, cursor: str | None = None
-    ) -> AsyncPaginator[OfferPage, Offer]:
-        """The Variant's current Offers across Stores and sellers."""
-        return AsyncPaginator(
-            self._http,
+    async def offers(
+        self, variant_id: str, *, limit: int | None = None, timeout: float | None = None
+    ) -> OfferPage:
+        """The Variant's current offers across Stores and sellers, at most `limit` (100 by
+        default); `has_more` is true when there are more."""
+        return await self._call(
             "list_variant_offers",
             OfferPage,
-            items="data",
             path_params={"variant_id": variant_id},
-            params={"limit": limit, "cursor": cursor},
+            params={"limit": limit},
+            timeout=timeout,
         )
 
     @operation("list_variant_history")
@@ -369,139 +444,4 @@ class AsyncVariants(AsyncResource):
                 "interval": interval,
             },
             timeout=timeout,
-        )
-
-
-class AsyncAnalyses(AsyncResource):
-    """Packaged Analyses. `first_page()` returns the Analysis, whose summary, coverage and
-    freshness describe the whole scope; iterating yields every evidence row across pages."""
-
-    @operation("analyze_price_position")
-    def price_position(
-        self,
-        *,
-        reference_store_id: str,
-        country: CountryCode,
-        currency: CurrencyCode,
-        condition: OfferCondition | None = None,
-        category_id: str | None = None,
-        brand: str | None = None,
-        max_staleness_days: int | None = None,
-        limit: int | None = None,
-        cursor: str | None = None,
-    ) -> AsyncPaginator[PricePositionAnalysis, PricePositionRow]:
-        """Each current Variant's price at the reference Store against its competitors."""
-        return AsyncPaginator(
-            self._http,
-            "analyze_price_position",
-            PricePositionAnalysis,
-            items="data",
-            params={
-                "reference_store_id": reference_store_id,
-                "country": country,
-                "currency": currency,
-                "condition": condition,
-                "category_id": category_id,
-                "brand": brand,
-                "max_staleness_days": max_staleness_days,
-                "limit": limit,
-                "cursor": cursor,
-            },
-        )
-
-    @operation("analyze_price_movements")
-    def price_movements(
-        self,
-        *,
-        from_: Timestamp,
-        country: CountryCode,
-        currency: CurrencyCode,
-        condition: OfferCondition | None = None,
-        store_id: str | None = None,
-        category_id: str | None = None,
-        brand: str | None = None,
-        sort: PriceMovementSort | None = None,
-        limit: int | None = None,
-        cursor: str | None = None,
-    ) -> AsyncPaginator[PriceMovementsAnalysis, PriceMovementRow]:
-        """Net price change of each Listing/seller series since `from_`, at most 90 days ago."""
-        return AsyncPaginator(
-            self._http,
-            "analyze_price_movements",
-            PriceMovementsAnalysis,
-            items="data",
-            params={
-                "from": from_,
-                "country": country,
-                "currency": currency,
-                "condition": condition,
-                "store_id": store_id,
-                "category_id": category_id,
-                "brand": brand,
-                "sort": sort,
-                "limit": limit,
-                "cursor": cursor,
-            },
-        )
-
-    @operation("analyze_availability_changes")
-    def availability_changes(
-        self,
-        *,
-        from_: Timestamp,
-        country: CountryCode,
-        condition: OfferCondition | None = None,
-        store_id: str | None = None,
-        category_id: str | None = None,
-        brand: str | None = None,
-        limit: int | None = None,
-        cursor: str | None = None,
-    ) -> AsyncPaginator[AvailabilityChangesAnalysis, AvailabilityChangeRow]:
-        """Current availability of each Offer series and its net change since `from_`."""
-        return AsyncPaginator(
-            self._http,
-            "analyze_availability_changes",
-            AvailabilityChangesAnalysis,
-            items="data",
-            params={
-                "from": from_,
-                "country": country,
-                "condition": condition,
-                "store_id": store_id,
-                "category_id": category_id,
-                "brand": brand,
-                "limit": limit,
-                "cursor": cursor,
-            },
-        )
-
-    @operation("analyze_assortment_overlap")
-    def assortment_overlap(
-        self,
-        *,
-        reference_store_id: str,
-        comparison_store_id: str,
-        country: CountryCode,
-        category_id: str | None = None,
-        brand: str | None = None,
-        max_staleness_days: int | None = None,
-        limit: int | None = None,
-        cursor: str | None = None,
-    ) -> AsyncPaginator[AssortmentOverlapAnalysis, AssortmentOverlapRow]:
-        """Variants the two Stores share or carry alone, excluding stale Listings."""
-        return AsyncPaginator(
-            self._http,
-            "analyze_assortment_overlap",
-            AssortmentOverlapAnalysis,
-            items="data",
-            params={
-                "reference_store_id": reference_store_id,
-                "comparison_store_id": comparison_store_id,
-                "country": country,
-                "category_id": category_id,
-                "brand": brand,
-                "max_staleness_days": max_staleness_days,
-                "limit": limit,
-                "cursor": cursor,
-            },
         )

@@ -13,20 +13,20 @@ from . import spec
 def run_payload(**overrides: object) -> dict[str, object]:
     payload: dict[str, object] = {
         "id": "run_1",
-        "robot_id": "robot_1",
-        "robot_name": "example_com_US",
-        "name": "example_com_US_1",
+        "store_id": "example-store.com-US",
+        "name": "example-store.com-US_1",
         "status": "running",
         "finished": False,
         "status_reason": None,
         "triggered_by": "api",
-        "auto_enrich": False,
+        "scope": {},
         "budget": 10,
-        "start_urls": None,
-        "extracted": 3,
+        "pdps": 3,
+        "new_pdps": 1,
         "in_queue": 1,
         "created_at": "2026-10-08T10:00:00Z",
         "started_at": None,
+        "finished_at": None,
         "updated_at": "2026-10-08T10:01:00.250Z",
     }
     payload.update(overrides)
