@@ -3575,6 +3575,8 @@ export interface components {
              * @example 2026-09-28T08:14:03Z
              */
             created_at: string;
+            /** @example budget_reached */
+            end_reason: string | null;
             /** @description Whether the Run has reached a final status. A restarted Run is unfinished again. */
             finished: boolean;
             /**
@@ -3701,6 +3703,8 @@ export interface components {
              * @example 2026-09-28T08:14:03Z
              */
             created_at: string;
+            /** @example budget_reached */
+            end_reason: string | null;
             /** @description Whether the Run has reached a final status. A restarted Run is unfinished again. */
             finished: boolean;
             /**
