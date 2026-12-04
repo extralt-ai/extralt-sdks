@@ -22,13 +22,12 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from ._construct import construct
 from ._exceptions import WebhookVerificationError
-from .types import Enrichment, Import, Robot, Run
+from .types import Import, Run, Store, WebhookTestData
 
 __all__ = [
-    "EnrichmentWebhookEvent",
     "ImportWebhookEvent",
-    "RobotWebhookEvent",
     "RunWebhookEvent",
+    "StoreWebhookEvent",
     "TestWebhookEvent",
     "UnknownWebhookEvent",
     "WebhookEvent",
@@ -48,35 +47,28 @@ class _Event(BaseModel):
     created_at: AwareDatetime
 
 
-class RobotWebhookEvent(_Event):
-    type: Literal["robot.completed", "robot.failed"]
-    data: Robot
+class StoreWebhookEvent(_Event):
+    """A Store's crawler is ready, or its build failed, including a store the build refused.
+    `data` is the Store, whose `state` is null in events."""
+
+    type: Literal["store.ready", "store.failed"]
+    data: Store
 
 
 class RunWebhookEvent(_Event):
-    type: Literal["run.completed", "run.stopped", "run.failed", "run.enrichment_skipped"]
+    """`run.changes` comes right after the Run's final status when its analytics found Changes;
+    read them with `changes.list`."""
+
+    type: Literal["run.completed", "run.stopped", "run.failed", "run.changes"]
     data: Run
 
 
-class EnrichmentWebhookEvent(_Event):
-    """`enrichment.changes` summarizes what the Enrichment found in `data.changes`: price
-    decreases and increases, stock changes, Listings added and removed, and new lows."""
-
-    type: Literal[
-        "enrichment.completed", "enrichment.stopped", "enrichment.failed", "enrichment.changes"
-    ]
-    data: Enrichment
-
-
 class ImportWebhookEvent(_Event):
-    type: Literal["import.completed", "import.failed"]
+    """`import.changes` comes right after the Import's final status when its analytics found
+    Changes; read them with `changes.list`."""
+
+    type: Literal["import.completed", "import.failed", "import.changes"]
     data: Import
-
-
-class WebhookTestData(BaseModel):
-    model_config = ConfigDict(extra="allow")
-    webhook_id: str
-    message: str
 
 
 class TestWebhookEvent(_Event):
@@ -95,9 +87,8 @@ class UnknownWebhookEvent(_Event):
 
 
 WebhookEvent = (
-    RobotWebhookEvent
+    StoreWebhookEvent
     | RunWebhookEvent
-    | EnrichmentWebhookEvent
     | ImportWebhookEvent
     | TestWebhookEvent
     | UnknownWebhookEvent
@@ -105,13 +96,7 @@ WebhookEvent = (
 
 _EVENTS: dict[str, type[_Event]] = {
     event_type: event_class
-    for event_class in (
-        RobotWebhookEvent,
-        RunWebhookEvent,
-        EnrichmentWebhookEvent,
-        ImportWebhookEvent,
-        TestWebhookEvent,
-    )
+    for event_class in (StoreWebhookEvent, RunWebhookEvent, ImportWebhookEvent, TestWebhookEvent)
     for event_type in get_args(event_class.model_fields["type"].annotation)
 }
 

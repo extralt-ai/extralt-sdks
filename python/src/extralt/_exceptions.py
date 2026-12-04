@@ -122,7 +122,8 @@ class InternalServerError(APIStatusError):
 
 
 class JobFailedError(ExtraltError):
-    """A Robot build, Run, Import or Enrichment ended as failed. `resource` is its final state."""
+    """A Store's crawler build, a Run or an Import ended as failed. `resource` is its final
+    state: the Store, Run or Import."""
 
     def __init__(self, message: str, *, resource: Any) -> None:
         super().__init__(message)

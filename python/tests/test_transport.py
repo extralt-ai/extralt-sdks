@@ -54,7 +54,9 @@ def test_retries_an_idempotent_create_with_the_same_key_and_honors_retry_after(
             return error(503, "upstream_unavailable")
         return httpx.Response(202, json={"id": "run_1"})
 
-    response = client(handler)._http.request("create_run", json={"robot_id": "robot_1"})
+    response = client(handler)._http.request(
+        "create_run", json={"store_id": "example-store.com-US"}
+    )
 
     assert response.json() == {"id": "run_1"}
     assert len(requests) == 3
@@ -62,7 +64,7 @@ def test_retries_an_idempotent_create_with_the_same_key_and_honors_retry_after(
     assert len(keys) == 1, "every retry must reuse the original idempotency key"
     assert no_sleep[0] == 3.0
     assert requests[0].headers["Authorization"] == "Bearer test-key"
-    assert requests[0].url == "https://api.extralt.com/v1/extract/runs"
+    assert requests[0].url == "https://api.extralt.com/v1/runs"
 
 
 def test_caller_idempotency_key_is_sent_unchanged() -> None:
@@ -123,7 +125,7 @@ def test_path_parameters_are_escaped() -> None:
         return httpx.Response(200, json={})
 
     client(handler)._http.request("get_run", path_params={"id": "a/b c"})
-    assert urls == ["https://api.extralt.com/v1/extract/runs/a%2Fb%20c"]
+    assert urls == ["https://api.extralt.com/v1/runs/a%2Fb%20c"]
 
 
 def test_retries_connection_failures_then_raises_connection_error() -> None:
@@ -150,12 +152,12 @@ def test_logs_responses_at_debug_and_retries_at_info_never_the_key(
     )
 
     with caplog.at_level("DEBUG", logger="extralt"):
-        client(lambda request: next(responses))._http.request("list_robots", params={"limit": 5})
+        client(lambda request: next(responses))._http.request("list_stores", params={"limit": 5})
 
-    url = "https://api.extralt.com/v1/extract/robots?limit=5"
+    url = "https://api.extralt.com/v1/stores?limit=5"
     assert [(record.levelname, record.getMessage()) for record in caplog.records] == [
         ("DEBUG", f"GET {url} -> 429 (request req_1)"),
-        ("INFO", "Retrying list_robots after HTTP 429 in 2.00s"),
+        ("INFO", "Retrying list_stores after HTTP 429 in 2.00s"),
         ("DEBUG", f"GET {url} -> 200 (request none)"),
     ]
     assert "test-key" not in caplog.text

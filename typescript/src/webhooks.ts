@@ -3,68 +3,48 @@
 // `webhook-signature` headers carry an HMAC-SHA256 signature, made with the endpoint's `whsec_`
 // secret, of the id, the timestamp and the raw body.
 import { WebhookVerificationError } from './core/errors.js';
-import type { Enrichment, Import, Robot, Run } from './generated/openapi.js';
+import type { ImportEvent, RunEvent, StoreEvent, WebhookTestEvent } from './generated/openapi.js';
 
 const DEFAULT_TOLERANCE = 300_000;
 
-export interface RobotWebhookEvent {
-  /** Stable across retries of the same event to the same endpoint: deduplicate on it. */
-  id: string;
-  type: 'robot.completed' | 'robot.failed';
-  created_at: string;
-  data: Robot;
-}
-
-export interface RunWebhookEvent {
-  /** Stable across retries of the same event to the same endpoint: deduplicate on it. */
-  id: string;
-  type: 'run.completed' | 'run.stopped' | 'run.failed' | 'run.enrichment_skipped';
-  created_at: string;
-  data: Run;
+/**
+ * A Store's crawler is ready, or its build failed, including a store the build refused. `data` is
+ * the Store, with `state` null.
+ */
+export interface StoreWebhookEvent extends StoreEvent {
+  type: 'store.ready' | 'store.failed';
 }
 
 /**
- * `enrichment.changes` summarizes what the Enrichment found in `data.changes`: price decreases and
- * increases, stock changes, Listings added and removed, and new lows.
+ * A Run reached its final status. `run.changes` follows that status when the Run's analytics
+ * found Changes: read them with `changes.list()`.
  */
-export interface EnrichmentWebhookEvent {
-  /** Stable across retries of the same event to the same endpoint: deduplicate on it. */
-  id: string;
-  type: 'enrichment.completed' | 'enrichment.stopped' | 'enrichment.failed' | 'enrichment.changes';
-  created_at: string;
-  data: Enrichment;
+export interface RunWebhookEvent extends RunEvent {
+  type: 'run.completed' | 'run.stopped' | 'run.failed' | 'run.changes';
 }
 
-export interface ImportWebhookEvent {
-  /** Stable across retries of the same event to the same endpoint: deduplicate on it. */
-  id: string;
-  type: 'import.completed' | 'import.failed';
-  created_at: string;
-  data: Import;
-}
-
-export interface WebhookTestData {
-  webhook_id: string;
-  message: string;
+/**
+ * An Import reached its final status. `import.changes` follows that status when the Import's
+ * analytics found Changes: read them with `changes.list()`.
+ */
+export interface ImportWebhookEvent extends ImportEvent {
+  type: 'import.completed' | 'import.failed' | 'import.changes';
 }
 
 /** Sent by `webhooks.test()` or from the dashboard, whatever event types the endpoint wants. */
-export interface TestWebhookEvent {
-  id: string;
+export interface TestWebhookEvent extends WebhookTestEvent {
   type: 'webhook.test';
-  created_at: string;
-  data: WebhookTestData;
 }
 
 /**
- * An event Extralt sends to a webhook endpoint, narrowed by its `type`. New event types are added
- * within v1 and `verifyWebhook` returns them too, so keep a `default` branch that ignores them
- * rather than an exhaustive `never` check.
+ * An event Extralt sends to a webhook endpoint, narrowed by its `type`. Each event's `id` stays
+ * the same across retries and redeliveries: deduplicate on it. New event types are added within
+ * v1 and `verifyWebhook` returns them too, so keep a `default` branch that ignores them rather
+ * than an exhaustive `never` check.
  */
 export type WebhookEvent =
-  | RobotWebhookEvent
+  | StoreWebhookEvent
   | RunWebhookEvent
-  | EnrichmentWebhookEvent
   | ImportWebhookEvent
   | TestWebhookEvent;
 

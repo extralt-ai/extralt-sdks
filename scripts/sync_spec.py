@@ -71,6 +71,7 @@ def public_document(document: dict[str, Any]) -> dict[str, Any]:
     reachable: set[str] = set()
     pending: set[str] = set()
     referenced_schemas(paths, pending)
+    referenced_schemas(document.get("webhooks", {}), pending)
     while pending:
         name = pending.pop()
         if name in reachable:

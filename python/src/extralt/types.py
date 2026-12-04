@@ -15,7 +15,6 @@ class ActivityCounts(BaseModel):
     )
     listings_added: Annotated[int, Field(ge=0)]
     listings_removed: Annotated[int, Field(ge=0)]
-    new_lows: Annotated[int, Field(ge=0)]
     out_of_stock: Annotated[int, Field(ge=0)]
     price_decreases: Annotated[int, Field(ge=0)]
     price_increases: Annotated[int, Field(ge=0)]
@@ -37,29 +36,20 @@ ActivityKind = TypeAliasType(
         "restocked",
         "listing_added",
         "listing_removed",
-        "new_low",
     ],
 )
 """
-A kind of observed event. Offer kinds are individual Change events: an Offer cut twice
+A kind of observed event. The offer kinds are individual offer Changes: a series cut twice
 counts twice. Price movements and Availability changes report net change per series instead.
 """
 
 
-class ActivityStoreCounts(BaseModel):
-    """
-    A Store's events. New lows belong to a Variant and country, not to a Store.
-    """
-
+class ActivityStore(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    listings_added: Annotated[int, Field(ge=0)]
-    listings_removed: Annotated[int, Field(ge=0)]
-    out_of_stock: Annotated[int, Field(ge=0)]
-    price_decreases: Annotated[int, Field(ge=0)]
-    price_increases: Annotated[int, Field(ge=0)]
-    restocked: Annotated[int, Field(ge=0)]
+    counts: ActivityCounts
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
 
 
 AnalysisBaseline = TypeAliasType("AnalysisBaseline", Literal["window_start", "reappeared"])
@@ -77,31 +67,15 @@ class AnalysisFreshness(BaseModel):
     oldest_observed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
 
 
-AnalysisId = TypeAliasType(
-    "AnalysisId",
-    Literal["price_position", "price_movements", "assortment_overlap", "availability_changes"],
-)
-
-
-AnalysisIssueCode = TypeAliasType(
-    "AnalysisIssueCode",
-    Literal[
-        "no_reference_variants",
-        "no_available_reference_offers",
-        "insufficient_comparison_stores",
-        "partial_reference_availability",
-        "partial_comparison_coverage",
-        "zero_comparison_median",
-        "no_offer_series",
-        "no_repeated_offer_series",
-        "partial_repeated_coverage",
-        "no_reference_assortment",
-        "no_comparison_assortment",
-        "no_current_availability_evidence",
-        "no_repeated_availability_series",
-        "partial_repeated_availability_coverage",
-    ],
-)
+class AnalysisIssue(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    code: Annotated[str, Field(examples=["no_reference_variants"])]
+    """
+    Known values: `no_reference_variants`, `no_available_reference_offers`, `insufficient_comparison_stores`, `partial_reference_availability`, `partial_comparison_coverage`, `zero_comparison_median`, `no_offer_series`, `no_repeated_offer_series`, `partial_repeated_coverage`, `no_reference_assortment`, `no_comparison_assortment`, `no_current_availability_evidence`, `no_repeated_availability_series`, `partial_repeated_availability_coverage`. Others may be added.
+    """
+    message: Annotated[str, Field(examples=["The reference Store has no Variants in this scope."])]
 
 
 AnalysisStatus = TypeAliasType("AnalysisStatus", Literal["eligible", "limited", "ineligible"])
@@ -116,7 +90,7 @@ class AssortmentListingEvidence(BaseModel):
     representative_url: Annotated[
         str, Field(examples=["https://www.example-store.com/products/trail-runner-2"])
     ]
-    store_id: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
 
 
 AssortmentMatchLevel = TypeAliasType("AssortmentMatchLevel", Literal["exact_variant"])
@@ -135,8 +109,15 @@ class AssortmentOverlapCoverage(BaseModel):
     comparison_variant_count: Annotated[int, Field(ge=0)]
     excluded_removed_listing_count: Annotated[int, Field(ge=0)]
     reference_active_listing_count: Annotated[int, Field(ge=0)]
+    """
+    Active, fresh Listings with a matched SKU on their page.
+    """
     reference_variant_count: Annotated[int, Field(ge=0)]
     stale_excluded_listing_count: Annotated[int, Field(ge=0)]
+    unmatched_sku_count: Annotated[int, Field(ge=0)]
+    """
+    SKUs on their page in the two Stores not matched to a Variant yet, so not compared.
+    """
 
 
 class AssortmentOverlapRow(BaseModel):
@@ -188,7 +169,7 @@ class AvailabilityChangesCoverage(BaseModel):
     scoped_series_count: Annotated[int, Field(ge=0)]
     single_observation_series_count: Annotated[int, Field(ge=0)]
     """
-    Current series whose only evidence inside the window is the Offer they reappeared with;
+    Current series whose only evidence inside the window is the offer they reappeared with;
     they have no baseline to compare, as in Price movements.
     """
     unobserved_series_count: Annotated[int, Field(ge=0)]
@@ -212,12 +193,14 @@ class AvailabilityChangesSummary(BaseModel):
     current_unknown_series_count: Annotated[int, Field(ge=0)]
     newly_observed_series_count: Annotated[int, Field(ge=0)]
     no_offer_store_variant_count: Annotated[int, Field(ge=0)]
+    off_page_store_variant_count: Annotated[int, Field(ge=0)]
     out_of_stock_series_count: Annotated[int, Field(ge=0)]
     preorder_backorder_store_variant_count: Annotated[int, Field(ge=0)]
     preorder_store_variant_count: Annotated[int, Field(ge=0)]
     reappeared_series_count: Annotated[int, Field(ge=0)]
     removed_listing_series_count: Annotated[int, Field(ge=0)]
     removed_offer_series_count: Annotated[int, Field(ge=0)]
+    removed_sku_series_count: Annotated[int, Field(ge=0)]
     removed_store_variant_count: Annotated[int, Field(ge=0)]
     restocked_series_count: Annotated[int, Field(ge=0)]
     unavailable_store_variant_count: Annotated[int, Field(ge=0)]
@@ -225,24 +208,38 @@ class AvailabilityChangesSummary(BaseModel):
 
 
 class AvailabilityEvidence(BaseModel):
+    """
+    The evidence of a state: the read of the series' representative offer, else the read or
+    check that ended the series. An offer resolves as the row's SKU, seller and condition at
+    that read.
+    """
+
     model_config = ConfigDict(
         extra="allow",
     )
     check_id: Annotated[str | None, Field(examples=[None])]
+    """
+    The check; null when the observation is a read.
+    """
     newest_offer_observed_at: Annotated[
         AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])
     ]
     observation_id: Annotated[str, Field(examples=["8130567201457302311"])]
+    """
+    The read or the check.
+    """
     observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     """
-    Representative Offer acquisition time, or check time when no Offer remains.
+    Representative offer acquisition time, or check time when no offer remains.
     """
     observed_at_basis: Annotated[str | None, Field(examples=["acquired"])]
-    offer_id: Annotated[str | None, Field(examples=["6718083383825458800"])]
-    offer_ids: Annotated[list[str], Field(examples=[["6718083383825458800"]])]
     oldest_offer_observed_at: Annotated[
         AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])
     ]
+    pdp_id: Annotated[str | None, Field(examples=["234070802181193728"])]
+    """
+    The read; null when the observation is a check.
+    """
 
 
 AvailabilityState = TypeAliasType(
@@ -256,25 +253,41 @@ AvailabilityState = TypeAliasType(
             "backorder",
             "preorder_backorder",
             "no_offer",
+            "off_page",
             "removed",
             "absent",
         ],
         Field(examples=["available"]),
     ],
 )
+"""
+The stock state of an offer series, or of a Variant at a Store from all its SKUs and offers
+there.
+"""
 
 
-AvailabilityTransition = TypeAliasType(
-    "AvailabilityTransition",
-    Literal[
-        "out_of_stock",
-        "restocked",
-        "newly_observed",
-        "offer_removed",
-        "listing_removed",
-        "state_changed",
-    ],
-)
+class BrandFilter(BaseModel):
+    """
+    Brands as Enrich names them, matched regardless of case. Any brand is accepted: one
+    the Store hasn't shown yet matches nothing until a Run reads it.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    in_: Annotated[
+        list[str] | None,
+        Field(alias="in", examples=[["Nike", "Jordan"]], max_length=100, min_length=1),
+    ] = None
+    """
+    Only products of one of these brands.
+    """
+    not_in: Annotated[
+        list[str] | None, Field(examples=[["Converse"]], max_length=100, min_length=1)
+    ] = None
+    """
+    No product of any of these brands.
+    """
 
 
 CadenceUnit = TypeAliasType(
@@ -282,57 +295,56 @@ CadenceUnit = TypeAliasType(
 )
 
 
-class CaptureAvailability(BaseModel):
+class CategoryFilter(BaseModel):
+    """
+    Categories by name: a vertical or a second-level category of Shopify's Standard
+    Product Taxonomy, such as `Apparel & Accessories` or `Shoes`, each with everything
+    under it.
+    """
+
     model_config = ConfigDict(
         extra="allow",
     )
-    in_stock: bool | None = None
-    quantity: Annotated[str | None, Field(examples=["12"])] = None
-    status: Annotated[str | None, Field(examples=["InStock"])] = None
+    in_: Annotated[
+        list[str] | None,
+        Field(alias="in", examples=[["Apparel & Accessories"]], max_length=100, min_length=1),
+    ] = None
+    """
+    Only products in one of these categories.
+    """
+    not_in: Annotated[
+        list[str] | None, Field(examples=[["Shoes"]], max_length=100, min_length=1)
+    ] = None
+    """
+    No product in any of these categories.
+    """
 
 
-class CaptureCount(BaseModel):
+class ChangeCount(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    count: Annotated[int, Field(examples=[100], ge=0)]
+    count: Annotated[int, Field(ge=0)]
+    entity: Annotated[str, Field(examples=["offer"])]
+    """
+    What a Change is about: a Listing (a store product page), one of its SKUs (a
+    configuration), or one offer series of a SKU (a seller, currency and condition).
 
-
-class CaptureImage(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    position: Annotated[int, Field(examples=[1], ge=0)]
-    sku_ids: Annotated[list[str] | None, Field(examples=[["TR2-BLK-10"]])] = None
-    url: Annotated[
-        str, Field(examples=["https://cdn.example-store.com/images/trail-runner-2-black.jpg"])
-    ]
-
-
-class CaptureOptionAxis(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    name: Annotated[str, Field(examples=["Size"])]
-    values: Annotated[list[str], Field(examples=[["9", "10", "11"]])]
-
-
-class CaptureOptions(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    opt1: CaptureOptionAxis | None = None
-    opt2: CaptureOptionAxis | None = None
-    opt3: CaptureOptionAxis | None = None
+    Known values: `listing`, `sku`, `offer`. Others may be added.
+    """
+    event: Annotated[str, Field(examples=["price_changed"])]
+    """
+    Known values: `added`, `removed`, `reappeared`, `price_changed`, `compare_at_price_changed`, `availability_changed`, `content_changed`. Others may be added.
+    """
 
 
 ChangeEntity = TypeAliasType(
-    "ChangeEntity",
-    Annotated[
-        Literal["product", "variant", "listing", "offer", "store", "review"],
-        Field(examples=["offer"]),
-    ],
+    "ChangeEntity", Annotated[Literal["listing", "sku", "offer"], Field(examples=["offer"])]
 )
+"""
+What a Change is about: a Listing (a store product page), one of its SKUs (a
+configuration), or one offer series of a SKU (a seller, currency and condition).
+"""
 
 
 ChangeEvent = TypeAliasType(
@@ -343,8 +355,9 @@ ChangeEvent = TypeAliasType(
             "removed",
             "reappeared",
             "price_changed",
+            "compare_at_price_changed",
             "availability_changed",
-            "lowest_price_changed",
+            "content_changed",
         ],
         Field(examples=["price_changed"]),
     ],
@@ -361,27 +374,6 @@ CountryCode = TypeAliasType(
 )
 """
 An assigned ISO 3166-1 alpha-2 country code, in its canonical upper case.
-"""
-
-
-class CountryState(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    country: CountryCode
-    store_count: Annotated[int, Field(ge=0)]
-    unavailable_everywhere_variant_count: Annotated[int, Field(ge=0)]
-    """
-    Variants that at least two Stores of the country list, every current new-condition
-    Offer unavailable.
-    """
-
-
-Coverage = TypeAliasType(
-    "Coverage", Annotated[Literal["partial", "complete"], Field(examples=["complete"])]
-)
-"""
-Completeness is acquisition evidence, never a conclusion from normalization.
 """
 
 
@@ -404,32 +396,37 @@ class CoverageBucket(BaseModel):
     variants: Annotated[int, Field(ge=0)]
 
 
+class CoverageTotals(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    available_offers: Annotated[int, Field(ge=0)]
+    brands: Annotated[int, Field(ge=0)]
+    categories: Annotated[int, Field(ge=0)]
+    countries: Annotated[int, Field(ge=0)]
+    currencies: Annotated[int, Field(ge=0)]
+    current_offers: Annotated[int, Field(ge=0)]
+    latest_observed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
+    listings: Annotated[int, Field(ge=0)]
+    stores: Annotated[int, Field(ge=0)]
+    unknown_offers: Annotated[int, Field(ge=0)]
+    variants: Annotated[int, Field(ge=0)]
+    verticals: Annotated[int, Field(ge=0)]
+
+
+CrawlerStatus = TypeAliasType(
+    "CrawlerStatus",
+    Annotated[Literal["none", "pending", "building", "ready", "failed"], Field(examples=["ready"])],
+)
+"""
+Where a Store's crawler stands. Runs and Schedules take only a Store whose crawler is
+`ready`.
+"""
+
+
 CurrencyCode = TypeAliasType(
     "CurrencyCode", Annotated[str, Field(examples=["USD"], pattern="^[A-Z]{3}$")]
 )
-
-
-EnrichmentSourceKind = TypeAliasType("EnrichmentSourceKind", Literal["run", "import"])
-
-
-EnrichmentStatus = TypeAliasType(
-    "EnrichmentStatus",
-    Annotated[
-        Literal[
-            "pending", "running", "stopping", "materializing", "completed", "stopped", "failed"
-        ],
-        Field(examples=["completed"]),
-    ],
-)
-
-
-EnrichmentTrigger = TypeAliasType(
-    "EnrichmentTrigger",
-    Annotated[Literal["agent", "dashboard", "api", "auto"], Field(examples=["api"])],
-)
-"""
-Requests from the SDKs and MCP count as `api`.
-"""
 
 
 EntityKind = TypeAliasType("EntityKind", Literal["store", "product", "variant", "listing"])
@@ -442,7 +439,6 @@ class EntityLifecycle(BaseModel):
     first_seen_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     last_seen_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     removed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
-    superseded_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
 
 
 class EntityMatch(BaseModel):
@@ -450,7 +446,7 @@ class EntityMatch(BaseModel):
         extra="allow",
     )
     context: Annotated[str, Field(examples=["US"])]
-    id: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    id: Annotated[str, Field(examples=["example-store.com-US"])]
     label: Annotated[str, Field(examples=["www.example-store.com"])]
     removed: Annotated[bool, Field(examples=[False])]
 
@@ -480,24 +476,6 @@ class ErrorResponse(BaseModel):
     error: ErrorBody
 
 
-class ExploreOverviewTotals(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    available_offers: Annotated[int, Field(ge=0)]
-    brands: Annotated[int, Field(ge=0)]
-    categories: Annotated[int, Field(ge=0)]
-    countries: Annotated[int, Field(ge=0)]
-    currencies: Annotated[int, Field(ge=0)]
-    current_offers: Annotated[int, Field(ge=0)]
-    latest_observed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
-    listings: Annotated[int, Field(ge=0)]
-    stores: Annotated[int, Field(ge=0)]
-    unknown_offers: Annotated[int, Field(ge=0)]
-    variants: Annotated[int, Field(ge=0)]
-    verticals: Annotated[int, Field(ge=0)]
-
-
 ExportFormat = TypeAliasType("ExportFormat", Literal["parquet", "jsonl"])
 
 
@@ -511,63 +489,50 @@ class FacetOption(BaseModel):
     variants: Annotated[int, Field(ge=0)]
 
 
-class FieldEvidence(BaseModel):
+class Facets(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    capture_id: Annotated[str, Field(examples=["234070802181193728"])]
-    field: Annotated[str, Field(examples=["brand"])]
-    is_brand_source: bool
-    item_id: Annotated[str, Field(examples=["234070802181193728"])]
-    observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    source_key: Annotated[str, Field(examples=["family:7981245563150"])]
-    store_id: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    brands: list[FacetOption]
+    categories: list[FacetOption]
+    conditions: list[FacetOption]
+    countries: list[FacetOption]
+    currencies: list[FacetOption]
+    stores: list[FacetOption]
+    variants: list[FacetOption]
 
 
 HistoryInterval = TypeAliasType("HistoryInterval", Literal["raw", "daily"])
 
 
 class HistoryOffer(BaseModel):
+    """
+    An offer of the Variant at a history point: its SKU and the read that observed it.
+    """
+
     model_config = ConfigDict(
         extra="allow",
     )
-    capture_id: Annotated[str, Field(examples=["234070802181193728"])]
-    item_id: Annotated[str, Field(examples=["234070802181193728"])]
     listing_id: Annotated[str, Field(examples=["1780130042449153771"])]
     observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     observed_at_basis: Annotated[str, Field(examples=["acquired"])]
-    offer_id: Annotated[str, Field(examples=["6718083383825458800"])]
+    pdp_id: Annotated[str, Field(examples=["234070802181193728"])]
+    sku_id: Annotated[str, Field(examples=["6718083383825458800"])]
     source_id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
     source_kind: Annotated[str, Field(examples=["run"])]
-    store_id: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    """
+    Known values: `run`, `import`. Others may be added.
+    """
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
 
 
 ImportStatus = TypeAliasType(
     "ImportStatus",
     Annotated[
-        Literal["pending", "running", "completed", "validation_failed", "failed"],
+        Literal["pending", "running", "materializing", "completed", "validation_failed", "failed"],
         Field(examples=["completed"]),
     ],
 )
-
-
-class ItemOptionAxis(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    key: Annotated[str, Field(examples=["size"])]
-    """
-    Taxonomy attribute key when mapped; otherwise a semantic option key.
-    """
-    label: Annotated[str, Field(examples=["Size"])]
-    """
-    Taxonomy attribute name when mapped; otherwise the option's display name.
-    """
-    size: bool | None = None
-    """
-    Present and true when the axis is a taxonomy size attribute.
-    """
-    values: Annotated[list[str], Field(examples=[["9", "10", "11"]])]
 
 
 LanguageCode = TypeAliasType(
@@ -621,21 +586,240 @@ OfferCondition = TypeAliasType(
 )
 
 
-OfferSellerType = TypeAliasType(
-    "OfferSellerType", Annotated[Literal["unknown", "1p", "3p"], Field(examples=["1p"])]
-)
+OfferSellerType = TypeAliasType("OfferSellerType", Literal["unknown", "1p", "3p"])
+"""
+Who sells: the Store itself (`1p`) or another seller on it (`3p`).
+"""
 
 
-OfferSeriesLevel = TypeAliasType("OfferSeriesLevel", Literal["listing", "seller"])
+OfferSeriesLevel = TypeAliasType("OfferSeriesLevel", Literal["store", "seller"])
+"""
+Who an offer series is from: the Store itself, whose own series has the Store's id as its
+`seller_key`, or another seller.
+"""
 
 
 OfferStockLevel = TypeAliasType(
-    "OfferStockLevel",
-    Annotated[
-        Literal["unknown", "oos", "low", "in_stock", "preorder", "backorder"],
-        Field(examples=["in_stock"]),
-    ],
+    "OfferStockLevel", Annotated[Literal["unknown", "low", "normal"], Field(examples=["normal"])]
 )
+"""
+How much of an available offer is left, as the store states it: `low` or
+`normal`. `unknown` when the store states no level or the offer can't be
+bought now; whether it can is its `availability`.
+"""
+
+
+OwnStoreSource = TypeAliasType("OwnStoreSource", Literal["user", "connector"])
+"""
+Who marked the Store as one of the organization's own stores.
+"""
+
+
+class PdpBody(BaseModel):
+    """
+    A body read for a PDP, described without its text: read it with
+    `GET /v1/pdps/{id}/raw/{name}`.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    bytes: Annotated[int, Field(examples=[48213], ge=0)]
+    """
+    The body's size in bytes.
+    """
+    fetched_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+    """
+    When it was fetched.
+    """
+    kind: Annotated[str, Field(examples=["html"])]
+    """
+    `html`, `json` or `text`.
+    """
+    name: Annotated[str, Field(examples=["page"])]
+    """
+    `page` (the page as fetched), an item API response by its name, or `record` for an
+    Import.
+    """
+    reused: bool
+    """
+    Whether this PDP reused the body from an earlier crawl instead of fetching it, as a
+    refresh does with the page. `fetched_at` is then that crawl's fetch, before the PDP's
+    `observed_at`.
+    """
+
+
+class PdpBodyList(BaseModel):
+    """
+    The bodies a PDP was read from.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    data: list[PdpBody]
+
+
+class PdpCategory(BaseModel):
+    """
+    The product's place in the taxonomy.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    id: Annotated[str, Field(examples=["aa-8-8"])]
+    path: Annotated[
+        list[str], Field(examples=[["Apparel & Accessories", "Shoes", "Athletic Shoes"]])
+    ]
+    """
+    The category's names from its vertical down.
+    """
+    vertical_id: Annotated[str, Field(examples=["aa"])]
+
+
+class PdpCount(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    count: Annotated[int, Field(examples=[100], ge=0)]
+
+
+class PdpEnglish(BaseModel):
+    """
+    The English text matching uses: the page's own on an English page, else translated as of
+    `inferred_at`.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    description: Annotated[
+        str,
+        Field(
+            examples=[
+                "A waterproof trail running shoe with a recycled mesh upper and a lugged outsole."
+            ]
+        ),
+    ]
+    subtitle: Annotated[str, Field(examples=["Waterproof running shoe"])]
+    title: Annotated[str, Field(examples=["Trail Runner 2"])]
+
+
+class PdpOptionAxis(BaseModel):
+    """
+    One option axis as the store shows it: its label and values in page order, under a stable
+    key.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    key: Annotated[str, Field(examples=["shoe_size"])]
+    label: Annotated[str, Field(examples=["Size"])]
+    size: bool
+    """
+    Its values set a size attribute.
+    """
+    values: Annotated[list[str], Field(examples=[["9", "10", "11"]])]
+
+
+class PdpRating(BaseModel):
+    """
+    The review count and a 0-100 score normalized from the store's average and scale, so
+    ratings compare across Stores: the rating the page stated, as of `content_observed_at`, or as
+    of `observed_at` when the read reused its page but its item API responses read the rating
+    again. Both are `null` when the page shows none; `score` is `null` when there are no reviews.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    count: Annotated[int | None, Field(ge=0)]
+    score: Annotated[int | None, Field(ge=0, le=100)]
+
+
+class PdpRaw(BaseModel):
+    """
+    One body read for a PDP.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    body: Annotated[
+        str,
+        Field(
+            examples=[
+                "<html><head><title>Trail Runner 2</title></head><body><h1>Trail Runner 2</h1></body></html>"
+            ]
+        ),
+    ]
+    kind: Annotated[str, Field(examples=["html"])]
+    """
+    `html`, `json` or `text`.
+    """
+    name: Annotated[str, Field(examples=["page"])]
+
+
+class PdpSignals(BaseModel):
+    """
+    Merchandising signals, each a short phrase; `null` when it does not apply.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    provenance: Annotated[str | None, Field(examples=[None])]
+    seasonality: Annotated[str | None, Field(examples=[None])]
+    style: Annotated[str | None, Field(examples=["technical outdoor"])]
+    sustainability: Annotated[str | None, Field(examples=["recycled materials"])]
+    use_context: Annotated[str | None, Field(examples=["trail running"])]
+
+
+class PdpSkuIdentifiers(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    gtin: Annotated[str | None, Field(examples=["00194956623456"])]
+    mpn: Annotated[str | None, Field(examples=["TR2-BLK"])]
+    other: Annotated[dict[str, str], Field(examples=[{"style_code": "TR2-010"}])]
+    """
+    The page's other identifiers of the SKU, under its own names for them; a stated GTIN
+    that is not a valid one is kept here as `gtin_invalid`.
+    """
+    sku: Annotated[str | None, Field(examples=["TR2-BLK-10"])]
+    """
+    The store's SKU code.
+    """
+
+
+class PdpSource(BaseModel):
+    """
+    The Run or Import that produced a PDP.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
+    kind: Annotated[str, Field(examples=["run"])]
+    """
+    Known values: `run`, `import`. Others may be added.
+    """
+
+
+class PdpStoreTaxonomy(BaseModel):
+    """
+    How the store classifies the product, in its own words.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    breadcrumbs: Annotated[str | None, Field(examples=["Men > Shoes > Running"])]
+    categories: Annotated[list[str], Field(examples=[["Running Shoes"]])]
+    tags: Annotated[list[str], Field(examples=[["trail", "waterproof"]])]
 
 
 PriceAmount = TypeAliasType("PriceAmount", Annotated[Decimal, Field(examples=["129.99"])])
@@ -645,22 +829,25 @@ Serialization uses the canonical decimal string representation.
 """
 
 
-PriceMovementDirection = TypeAliasType(
-    "PriceMovementDirection", Literal["increase", "decrease", "unchanged"]
-)
+PriceMovementDirection = TypeAliasType("PriceMovementDirection", Literal["increase", "decrease"])
 
 
 class PriceMovementEvidence(BaseModel):
+    """
+    An offer of the series: the read that observed it, with its source.
+    """
+
     model_config = ConfigDict(
         extra="allow",
     )
-    capture_id: Annotated[str, Field(examples=["234070802181193728"])]
-    item_id: Annotated[str, Field(examples=["234070802181193728"])]
     observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     observed_at_basis: Annotated[str, Field(examples=["acquired"])]
-    offer_id: Annotated[str, Field(examples=["6718083383825458800"])]
+    pdp_id: Annotated[str, Field(examples=["234070802181193728"])]
     source_id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
     source_kind: Annotated[str, Field(examples=["run"])]
+    """
+    Known values: `run`, `import`. Others may be added.
+    """
 
 
 class PriceMovementRow(BaseModel):
@@ -676,7 +863,10 @@ class PriceMovementRow(BaseModel):
     """
     Decimal percentage, truncated to six fractional digits; null when the old price is zero.
     """
-    condition: OfferCondition
+    condition: Annotated[str, Field(examples=["new"])]
+    """
+    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
+    """
     country: CountryCode
     currency: CurrencyCode
     direction: PriceMovementDirection
@@ -689,15 +879,20 @@ class PriceMovementRow(BaseModel):
     old: PriceMovementEvidence | None
     old_price: PriceAmount
     options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "10"}])]
-    product_id: Annotated[str, Field(examples=["233680273479376896"])]
-    seller_key: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    product_id: Annotated[str | None, Field(examples=["233680273479376896"])]
+    seller_key: Annotated[str, Field(examples=["example-store.com-US"])]
     seller_name: Annotated[str, Field(examples=["Example Store"])]
     series_level: OfferSeriesLevel
+    sku_id: Annotated[str, Field(examples=["6718083383825458800"])]
     store_host: Annotated[str, Field(examples=["www.example-store.com"])]
-    store_id: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
     title: Annotated[str, Field(examples=["Trail Runner 2"])]
     url: Annotated[str, Field(examples=["https://www.example-store.com/products/trail-runner-2"])]
-    variant_id: Annotated[str, Field(examples=["233680273479376902"])]
+    variant_id: Annotated[str | None, Field(examples=["233680273479376902"])]
+    """
+    Null while the SKU is not matched to a Variant; the row then shows its Listing's own
+    title and brand.
+    """
 
 
 PriceMovementSort = TypeAliasType(
@@ -744,12 +939,15 @@ class PriceMovementsScope(BaseModel):
     )
     brand: Annotated[str | None, Field(examples=["Northwind"])]
     category_id: Annotated[str | None, Field(examples=["aa-8-8"])]
-    condition: OfferCondition
+    condition: Annotated[str, Field(examples=["new"])]
+    """
+    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
+    """
     country: CountryCode
     currency: CurrencyCode
     from_: Annotated[AwareDatetime, Field(alias="from", examples=["2026-09-28T08:14:03Z"])]
     sort: PriceMovementSort
-    store_id: Annotated[str | None, Field(examples=["www.example-store.com-US"])]
+    store_id: Annotated[str | None, Field(examples=["example-store.com-US"])]
 
 
 class PriceMovementsSummary(BaseModel):
@@ -777,21 +975,30 @@ class PricePositionCoverage(BaseModel):
     reference_variant_count: Annotated[int, Field(ge=0)]
     stale_excluded_listing_count: Annotated[int, Field(ge=0)]
     """
-    Listings of the scoped Variants excluded as stale, in any Store.
+    Listings of the scoped Variants' offers excluded as stale, in any Store.
     """
     unavailable_reference_variant_count: Annotated[int, Field(ge=0)]
     unknown_reference_variant_count: Annotated[int, Field(ge=0)]
+    unmatched_sku_count: Annotated[int, Field(ge=0)]
+    """
+    SKUs on their page in the country not matched to a Variant yet, so not compared.
+    """
     zero_median_variant_count: Annotated[int, Field(ge=0)]
 
 
 class PricePositionEvidence(BaseModel):
+    """
+    The offer behind a Store's price: its SKU's Listing and the read that observed it.
+    """
+
     model_config = ConfigDict(
         extra="allow",
     )
     listing_id: Annotated[str, Field(examples=["1780130042449153771"])]
     observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    offer_id: Annotated[str, Field(examples=["6718083383825458800"])]
+    pdp_id: Annotated[str, Field(examples=["234070802181193728"])]
     seller_name: Annotated[str, Field(examples=["Example Store"])]
+    sku_id: Annotated[str, Field(examples=["6718083383825458800"])]
     url: Annotated[str, Field(examples=["https://www.example-store.com/products/trail-runner-2"])]
 
 
@@ -801,11 +1008,14 @@ class PricePositionScope(BaseModel):
     )
     brand: Annotated[str | None, Field(examples=["Northwind"])]
     category_id: Annotated[str | None, Field(examples=["aa-8-8"])]
-    condition: OfferCondition
+    condition: Annotated[str, Field(examples=["new"])]
+    """
+    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
+    """
     country: CountryCode
     currency: CurrencyCode
     max_staleness_days: Annotated[int, Field(ge=0)]
-    reference_store_id: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    reference_store_id: Annotated[str, Field(examples=["example-store.com-US"])]
 
 
 class PricePositionStoreEvidence(BaseModel):
@@ -815,7 +1025,7 @@ class PricePositionStoreEvidence(BaseModel):
     evidence: PricePositionEvidence
     price: PriceAmount
     store_host: Annotated[str, Field(examples=["www.example-outlet.com"])]
-    store_id: Annotated[str, Field(examples=["www.example-outlet.com-US"])]
+    store_id: Annotated[str, Field(examples=["example-outlet.com-US"])]
 
 
 class PricePositionSummary(BaseModel):
@@ -834,199 +1044,32 @@ class PricePositionSummary(BaseModel):
     """
 
 
-PriceUnit = TypeAliasType("PriceUnit", Literal["major", "minor"])
-
-
-QueryColumnUsage = TypeAliasType(
-    "QueryColumnUsage", Literal["select", "filter_only", "row_level_security"]
-)
-
-
-class QueryExportParams(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    format: ExportFormat | None = "parquet"
-    sql: Annotated[
-        str,
-        Field(
-            examples=[
-                "SELECT currency, count() AS offers FROM extralt.current_offers GROUP BY currency"
-            ]
-        ),
-    ]
-    """
-    One read-only ClickHouse SELECT or WITH query over the tables in the query
-    model, at most 20,000 bytes. The word SETTINGS is rejected anywhere in it.
-    """
-
-
-class QueryRelationshipModel(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    description: Annotated[
-        str, Field(examples=["An Item enriches one accepted Capture in the same org."])
-    ]
-    left_column: Annotated[str, Field(examples=["id"])]
-    left_entity: Annotated[str, Field(examples=["captures"])]
-    right_column: Annotated[str, Field(examples=["capture_id"])]
-    right_entity: Annotated[str, Field(examples=["items"])]
-
-
-class QueryResult(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    count: Annotated[int, Field(examples=[1], ge=0)]
-    """
-    Number of rows returned.
-    """
-    rows: Annotated[list[dict[str, Any]], Field(examples=[[{"currency": "USD", "offers": "1250"}]])]
-    """
-    Result rows as JSON objects in the SELECT's column order. 64-bit
-    integers, decimals and non-finite floats are strings.
-    """
-    truncated: bool
-    """
-    True when the selected rows exceed the 8 MB response and only the first
-    rows are returned; aggregate, add a LIMIT, or export the query.
-    """
-
-
-class QueryRunParams(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    sql: Annotated[
-        str,
-        Field(
-            examples=[
-                "SELECT currency, count() AS offers FROM extralt.current_offers GROUP BY currency"
-            ]
-        ),
-    ]
-    """
-    One read-only ClickHouse SELECT or WITH query over the tables in the query
-    model, at most 20,000 bytes. The word SETTINGS is rejected anywhere in it.
-    Bound rows with a LIMIT clause.
-    """
-
-
-class QuerySemanticModel(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    definition: Annotated[
-        str,
-        Field(
-            examples=[
-                "Active Listings are the latest Listing dimension rows that have not been explicitly removed."
-            ]
-        ),
-    ]
-    grain: Annotated[str, Field(examples=["One Listing per Store SKU."])]
-    id: Annotated[str, Field(examples=["active_listings"])]
-    required_entities: Annotated[list[str], Field(examples=[["listings"]])]
-    rules: Annotated[
-        list[str],
-        Field(examples=[["Read extralt.listings with FINAL, then filter removed_at IS NULL."]]),
-    ]
-
-
-class RelationshipCountryFlow(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    country: CountryCode
-    listings: Annotated[int, Field(ge=0)]
-    offers: Annotated[int, Field(ge=0)]
-
-
-class RelationshipGraph(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    countries: list[RelationshipCountryFlow]
-    listings: Annotated[int, Field(ge=0)]
-    offers: Annotated[int, Field(ge=0)]
-    products: Annotated[int, Field(ge=0)]
-    variants: Annotated[int, Field(ge=0)]
-
-
 class ReviewSignal(BaseModel):
+    """
+    A Listing's latest rating, as the read that read it found it.
+    """
+
     model_config = ConfigDict(
         extra="allow",
     )
-    capture_id: Annotated[str, Field(examples=["234070802181193728"])]
     count: Annotated[int | None, Field(ge=0)]
     country: CountryCode
-    item_id: Annotated[str, Field(examples=["234070802181193728"])]
-    listing_count: Annotated[int, Field(ge=0)]
-    """
-    Active Listings and exact Variants associated with this same source aggregate.
-    """
     observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    observed_at_basis: Annotated[str, Field(examples=["acquired"])]
-    review_id: Annotated[str, Field(examples=["3884021175632109977"])]
-    review_scope_key: Annotated[
-        str, Field(examples=["page:https://www.example-store.com/products/trail-runner-2"])
-    ]
-    scope_kind: Annotated[str, Field(examples=["page"])]
-    """
-    page or source_record; describes the actual acquisition scope.
-    """
+    pdp_id: Annotated[str, Field(examples=["234070802181193728"])]
     score: Annotated[int | None, Field(ge=0)]
+    sku_count: Annotated[int, Field(ge=0)]
+    """
+    The SKUs of this Variant on the Listing's page.
+    """
     source_url: Annotated[
         str | None, Field(examples=["https://www.example-store.com/products/trail-runner-2"])
     ]
     store_host: Annotated[str, Field(examples=["www.example-store.com"])]
-    store_id: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
     variant_count: Annotated[int, Field(ge=0)]
-
-
-class RobotCreateParams(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    country: CountryCode
-    url: Annotated[str, Field(examples=["https://www.example-store.com"])]
-
-
-RobotRefusal = TypeAliasType(
-    "RobotRefusal",
-    Literal[
-        "not_store",
-        "unknown_language",
-        "unreachable",
-        "off_site_redirect",
-        "needs_scale",
-        "duplicate",
-        "unavailable",
-    ],
-)
-"""
-Why a Robot's build refused its store before building it. The Robot is
-`failed`, and `status_reason` says why in words.
-"""
-
-
-RobotStatus = TypeAliasType(
-    "RobotStatus",
-    Annotated[Literal["pending", "building", "completed", "failed"], Field(examples=["completed"])],
-)
-
-
-class RunCreateParams(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    auto_enrich: bool | None = None
-    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
-    robot_id: Annotated[str, Field(examples=["jd7c4hq2zr8m1v6x9t3k5n0wbe2f7ays"])]
-    start_urls: Annotated[
-        list[str] | None, Field(examples=[["https://www.example-store.com/collections/running"]])
-    ] = None
+    """
+    The Variants matching assigns the SKUs on the Listing's page, this one included.
+    """
 
 
 class RunRestartParams(BaseModel):
@@ -1034,6 +1077,10 @@ class RunRestartParams(BaseModel):
         extra="allow",
     )
     budget: Annotated[int | None, Field(examples=[200], ge=0)] = None
+    """
+    Most PDPs the Run saves, across its executions. Omitted, the Run keeps
+    its budget.
+    """
 
 
 RunStatus = TypeAliasType(
@@ -1044,7 +1091,7 @@ RunStatus = TypeAliasType(
             "starting",
             "restarting",
             "running",
-            "finalizing",
+            "materializing",
             "completed",
             "stopped",
             "failed",
@@ -1054,37 +1101,114 @@ RunStatus = TypeAliasType(
 )
 
 
-RunTrigger = TypeAliasType(
-    "RunTrigger",
-    Annotated[Literal["agent", "api", "dashboard", "schedule"], Field(examples=["api"])],
-)
-"""
-Requests from the SDKs and MCP count as `api`.
-"""
-
-
-SchedulePauseReason = TypeAliasType(
-    "SchedulePauseReason", Literal["user", "no_credits", "payment_failed", "no_subscription"]
-)
-
-
-class SkuIdentifiers(BaseModel):
+class RunSummary(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    gtin: Annotated[str | None, Field(examples=["00194956623456"])] = None
-    mpn: Annotated[str | None, Field(examples=["TR2-BLK"])] = None
-    other: Annotated[dict[str, Any], Field(examples=[{"upc": "194956623456"}])]
-    sku: Annotated[str | None, Field(examples=["TR2-BLK-10"])] = None
+    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
+    created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+    finished: bool
+    """
+    Whether the Run has reached a final status. A restarted Run is unfinished again.
+    """
+    finished_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
+    """
+    When the Run reached its final status; `null` while it is unfinished.
+    """
+    id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
+    in_queue: Annotated[int, Field(ge=0)]
+    name: Annotated[str, Field(examples=["example-store.com-US_4"])]
+    new_pdps: Annotated[int, Field(examples=[40], ge=0)]
+    """
+    Of those, the organization's first PDP of a product, charged as new.
+    """
+    pdps: Annotated[int, Field(examples=[100], ge=0)]
+    """
+    PDPs published and billed.
+    """
+    started_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
+    status: RunStatus
+    status_reason: Annotated[str | None, Field(examples=["Budget reached"])] = None
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
+    triggered_by: Annotated[str, Field(examples=["api"])]
+    """
+    Requests from the SDKs and MCP count as `api`.
+
+    Known values: `agent`, `api`, `dashboard`, `schedule`. Others may be added.
+    """
+    updated_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
+
+
+class ScopeFilters(BaseModel):
+    """
+    A scope's filters, each given narrowing the known products; at least one is given.
+    Each filter takes either an `in` list or a `not_in` list of 1 to 100 values, never
+    both: one that includes values already leaves the rest out.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    brands: BrandFilter | None = None
+    categories: CategoryFilter | None = None
+
+
+ScopeProducts = TypeAliasType("ScopeProducts", Literal["known", "new"])
+
+
+class StoreCrawler(BaseModel):
+    """
+    What reads the Store's pages for its Runs.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    redirected_to: Annotated[str | None, Field(examples=[None])]
+    """
+    With a `redirected` refusal, the host the store's page landed on.
+    """
+    refusal: Annotated[str | None, Field(examples=[None])]
+    status: CrawlerStatus
+    status_reason: Annotated[str | None, Field(examples=[None])]
+    """
+    What the crawler waits for, or why it failed, in words.
+    """
+
+
+class StoreCreateParams(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    country: CountryCode
+    own: bool | None = None
+    """
+    `true` marks the Store as one of the organization's own stores. Clear the mark with
+    `PATCH /v1/stores/{store_id}`.
+    """
+    url: Annotated[str, Field(examples=["https://www.example-store.com"])]
+    """
+    A page of the store. Its host and `country` name the Store; its crawler's build checks
+    the store from this page.
+    """
 
 
 class StoreState(BaseModel):
+    """
+    A Store's current Listings, offers, freshness and cheapest-price share. Comparisons use
+    new-condition available offers of matched SKUs whose Listings are not stale, one lowest
+    price per Store, so seller counts never weight a Store.
+    """
+
     model_config = ConfigDict(
         extra="allow",
     )
     active_listings: Annotated[int, Field(ge=0)]
     available_offers: Annotated[int, Field(ge=0)]
     cheapest_share: float | None
+    """
+    Cheapest Variants over comparable ones; null without a comparable Variant.
+    """
     cheapest_variant_count: Annotated[int, Field(ge=0)]
     """
     Comparable Variants where this Store's lowest price is the lowest observed; ties count
@@ -1095,18 +1219,29 @@ class StoreState(BaseModel):
     Variants this Store and at least one other Store of the same country and currency both
     offer new and available, from Listings that are not stale.
     """
-    country: CountryCode
     currencies: list[CurrencyCode]
     current_offers: Annotated[int, Field(ge=0)]
-    host: Annotated[str, Field(examples=["www.example-store.com"])]
     latest_observed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
     """
-    Newest positive observation of an active Listing.
+    Latest read of an active Listing.
     """
     stale_listings: Annotated[int, Field(ge=0)]
-    store_id: Annotated[str, Field(examples=["www.example-store.com-US"])]
     unavailable_offers: Annotated[int, Field(ge=0)]
     unknown_offers: Annotated[int, Field(ge=0)]
+    unmatched_sku_count: Annotated[int, Field(ge=0)]
+    """
+    SKUs on their page not matched to a Variant yet, so not in the cheapest share.
+    """
+
+
+class StoreUpdateParams(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    own: bool
+    """
+    Whether the Store is one of the organization's own stores.
+    """
 
 
 class VariantHistoryPoint(BaseModel):
@@ -1143,7 +1278,10 @@ class VariantHistoryScope(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    condition: OfferCondition
+    condition: Annotated[str, Field(examples=["new"])]
+    """
+    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
+    """
     country: CountryCode
     currency: CurrencyCode
     from_: Annotated[AwareDatetime, Field(alias="from", examples=["2026-09-28T08:14:03Z"])]
@@ -1161,7 +1299,7 @@ class VariantPricePoint(BaseModel):
     lowest_price: PriceAmount | None
     observed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
     """
-    Acquisition time of the representative lowest-price Offer, including carried evidence.
+    Acquisition time of the representative lowest-price offer, including carried evidence.
     """
 
 
@@ -1198,7 +1336,6 @@ class Webhook(BaseModel):
     )
     """
     The event types sent to this endpoint, or `null` for every event type.
-    Typed as strings because new event types are added over time.
     """
     id: Annotated[str, Field(examples=["pn74h2q9x8c3v1m6z5t0r7wbk2f8djsa"])]
     url: Annotated[str, Field(examples=["https://hooks.example.com/extralt"])]
@@ -1207,18 +1344,15 @@ class Webhook(BaseModel):
 WebhookEventType = TypeAliasType(
     "WebhookEventType",
     Literal[
-        "robot.completed",
-        "robot.failed",
+        "store.ready",
+        "store.failed",
         "run.completed",
         "run.stopped",
         "run.failed",
-        "run.enrichment_skipped",
-        "enrichment.completed",
-        "enrichment.stopped",
-        "enrichment.failed",
-        "enrichment.changes",
+        "run.changes",
         "import.completed",
         "import.failed",
+        "import.changes",
     ],
 )
 """
@@ -1232,6 +1366,41 @@ class WebhookList(BaseModel):
         extra="allow",
     )
     data: list[Webhook]
+
+
+class WebhookTestData(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    message: Annotated[str, Field(examples=["This is a test event from Extralt."])]
+    webhook_id: Annotated[str, Field(examples=["pn74h2q9x8c3v1m6z5t0r7wbk2f8djsa"])]
+    """
+    The endpoint the test was sent to.
+    """
+
+
+class WebhookTestEvent(BaseModel):
+    """
+    The body of a `webhook.test` event.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+    """
+    When the test was requested.
+    """
+    data: WebhookTestData
+    id: Annotated[str, Field(examples=["evt_jh71x4q9c2v8m3z6t5r0n9wbf2p7akdq"])]
+    """
+    `evt_` and an id, also sent as the `webhook-id` header; `POST /v1/webhooks/{id}/test`
+    returns it as `event_id`.
+    """
+    type: Annotated[str, Field(examples=["webhook.test"])]
+    """
+    The event type: the key of this event under the contract's `webhooks`.
+    """
 
 
 class WebhookTestResult(BaseModel):
@@ -1299,25 +1468,29 @@ class ActivityEvent(BaseModel):
     Decimal percentage, truncated to six fractional digits; null without a positive price
     before the change.
     """
-    condition: OfferCondition | None
+    condition: str | None
     country: CountryCode
     currency: CurrencyCode | None
-    listing_id: Annotated[str | None, Field(examples=["1780130042449153771"])]
-    """
-    The Listing of the event; for a new low, the Listing whose available price changed in
-    the same observation, when there is one.
-    """
+    listing_id: Annotated[str, Field(examples=["1780130042449153771"])]
     observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "10"}])]
-    product_id: Annotated[str, Field(examples=["233680273479376896"])]
-    seller_key: Annotated[str | None, Field(examples=["www.example-store.com-US"])]
-    store_host: Annotated[str | None, Field(examples=["www.example-store.com"])]
-    store_id: Annotated[str | None, Field(examples=["www.example-store.com-US"])]
+    product_id: Annotated[str | None, Field(examples=["233680273479376896"])]
+    seller_key: Annotated[str | None, Field(examples=["example-store.com-US"])]
+    sku_id: Annotated[str | None, Field(examples=["6718083383825458800"])]
+    """
+    The offer's SKU; null for a Listing event.
+    """
+    store_host: Annotated[str, Field(examples=["www.example-store.com"])]
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
     title: Annotated[str, Field(examples=["Trail Runner 2"])]
     url: Annotated[
         str | None, Field(examples=["https://www.example-store.com/products/trail-runner-2"])
     ]
-    variant_id: Annotated[str, Field(examples=["233680273479376902"])]
+    variant_id: Annotated[str | None, Field(examples=["233680273479376902"])]
+    """
+    The offer's SKU's Variant; null for a Listing event and while the SKU is not matched,
+    and the event then shows its Listing's own title and brand.
+    """
 
 
 class ActivityEventList(BaseModel):
@@ -1326,28 +1499,18 @@ class ActivityEventList(BaseModel):
     )
     data: list[ActivityEvent]
     """
-    Price kinds and new lows by the size of the change, the others newest first. The
-    Changes feed pages through every event.
+    Price kinds by the size of the change, the others newest first. The Changes feed pages
+    through every event.
     """
     from_: Annotated[AwareDatetime, Field(alias="from", examples=["2026-09-28T08:14:03Z"])]
-    kind: ActivityKind
+    kind: Annotated[str, Field(examples=["price_decrease"])]
+    """
+    A kind of observed event. The offer kinds are individual offer Changes: a series cut twice
+    counts twice. Price movements and Availability changes report net change per series instead.
+
+    Known values: `price_decrease`, `price_increase`, `out_of_stock`, `restocked`, `listing_added`, `listing_removed`. Others may be added.
+    """
     to: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-
-
-class ActivityStore(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    counts: ActivityStoreCounts
-    store_id: Annotated[str, Field(examples=["www.example-store.com-US"])]
-
-
-class AnalysisIssue(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    code: AnalysisIssueCode
-    message: Annotated[str, Field(examples=["The reference Store has no Variants in this scope."])]
 
 
 class AssortmentOverlapScope(BaseModel):
@@ -1356,11 +1519,11 @@ class AssortmentOverlapScope(BaseModel):
     )
     brand: Annotated[str | None, Field(examples=["Northwind"])]
     category_id: Annotated[str | None, Field(examples=["aa-8-8"])]
-    comparison_store_id: Annotated[str, Field(examples=["www.example-outlet.com-US"])]
+    comparison_store_id: Annotated[str, Field(examples=["example-outlet.com-US"])]
     country: CountryCode
     match_level: AssortmentMatchLevel
     max_staleness_days: Annotated[int, Field(ge=0)]
-    reference_store_id: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    reference_store_id: Annotated[str, Field(examples=["example-store.com-US"])]
 
 
 class AvailabilityChangeRow(BaseModel):
@@ -1371,23 +1534,34 @@ class AvailabilityChangeRow(BaseModel):
     brand: Annotated[str, Field(examples=["Northwind"])]
     category_id: Annotated[str, Field(examples=["aa-8-8"])]
     category_path: Annotated[str, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
-    condition: OfferCondition
+    condition: Annotated[str, Field(examples=["new"])]
+    """
+    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
+    """
     current_evidence: AvailabilityEvidence
     current_state: AvailabilityState
     listing_id: Annotated[str, Field(examples=["1780130042449153771"])]
     options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "10"}])]
     previous_evidence: AvailabilityEvidence | None
     previous_state: AvailabilityState
-    product_id: Annotated[str, Field(examples=["233680273479376896"])]
-    seller_key: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    product_id: Annotated[str | None, Field(examples=["233680273479376896"])]
+    seller_key: Annotated[str, Field(examples=["example-store.com-US"])]
     seller_name: Annotated[str, Field(examples=["Example Store"])]
     series_level: OfferSeriesLevel
+    sku_id: Annotated[str, Field(examples=["6718083383825458800"])]
     store_host: Annotated[str, Field(examples=["www.example-store.com"])]
-    store_id: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
     title: Annotated[str, Field(examples=["Trail Runner 2"])]
-    transition: AvailabilityTransition | None
+    transition: Annotated[str, Field(examples=["out_of_stock"])]
+    """
+    Known values: `out_of_stock`, `restocked`, `offer_removed`, `sku_removed`, `listing_removed`, `state_changed`. Others may be added.
+    """
     url: Annotated[str, Field(examples=["https://www.example-store.com/products/trail-runner-2"])]
-    variant_id: Annotated[str, Field(examples=["233680273479376902"])]
+    variant_id: Annotated[str | None, Field(examples=["233680273479376902"])]
+    """
+    Null while the SKU is not matched to a Variant; the row then shows its Listing's own
+    title and brand.
+    """
 
 
 class AvailabilityChangesScope(BaseModel):
@@ -1396,10 +1570,13 @@ class AvailabilityChangesScope(BaseModel):
     )
     brand: Annotated[str | None, Field(examples=["Northwind"])]
     category_id: Annotated[str | None, Field(examples=["aa-8-8"])]
-    condition: OfferCondition
+    condition: Annotated[str, Field(examples=["new"])]
+    """
+    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
+    """
     country: CountryCode
     from_: Annotated[AwareDatetime, Field(alias="from", examples=["2026-09-28T08:14:03Z"])]
-    store_id: Annotated[str | None, Field(examples=["www.example-store.com-US"])]
+    store_id: Annotated[str | None, Field(examples=["example-store.com-US"])]
 
 
 class Cadence(BaseModel):
@@ -1410,65 +1587,30 @@ class Cadence(BaseModel):
     interval_unit: CadenceUnit
 
 
-class CapturePrice(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    amount: Annotated[str, Field(examples=["129.99"])]
-    compare_at_price: Annotated[str | None, Field(examples=["149.99"])] = None
-    currency: Annotated[str, Field(examples=["USD"])]
-    """
-    The currency as the source states it: a code, symbol or wording. Items carry the
-    normalized ISO 4217 code.
-    """
-    unit: PriceUnit
-
-
-class CaptureUnpricedSku(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    offer_coverage: Coverage
-    selected_options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "12"}])]
-    source_sku_id: Annotated[str | None, Field(examples=["TR2-BLK-12"])] = None
-
-
-class ChangeCount(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    count: Annotated[int, Field(ge=0)]
-    entity: ChangeEntity
-    event: ChangeEvent
-
-
 class ChangeOffer(BaseModel):
     """
-    Offer evidence behind an Offer Change. Price and availability are the row's typed fields.
+    The offer behind one side of an offer Change: the read that observed it. Price and
+    availability are the Change's typed fields.
     """
 
     model_config = ConfigDict(
         extra="allow",
     )
-    capture_id: Annotated[str, Field(examples=["234070802181193728"])]
     compare_at_price: PriceAmount | None
-    item_id: Annotated[str, Field(examples=["234070802181193728"])]
     observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    offer_id: Annotated[str, Field(examples=["6718083383825458800"])]
-    seller_key: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    pdp_id: Annotated[str, Field(examples=["234070802181193728"])]
+    seller_key: Annotated[str, Field(examples=["example-store.com-US"])]
     stock_level: OfferStockLevel
 
 
-class EnrichmentSource(BaseModel):
-    """
-    The Extract Run or Import whose Captures an Enrichment processes.
-    """
-
+class CoverageSummary(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
-    kind: EnrichmentSourceKind
+    categories: list[CoverageBucket]
+    countries: list[CoverageBucket]
+    stores: list[CoverageBucket]
+    totals: CoverageTotals
 
 
 class EntityLookup(BaseModel):
@@ -1482,119 +1624,60 @@ class EntityLookup(BaseModel):
     """
 
 
-class ExploreActivity(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    bucket: ActivityInterval
-    buckets: list[ActivityBucket]
-    """
-    Every bucket from the one holding `from` to the one holding the window end, in order,
-    including empty ones.
-    """
-    from_: Annotated[AwareDatetime, Field(alias="from", examples=["2026-09-28T08:14:03Z"])]
-    median_price_decrease_percent: Annotated[Decimal | None, Field(examples=["-8.5"])]
-    """
-    Median percentage change of the price decreases, truncated to six fractional digits;
-    null without a decrease from a positive price.
-    """
-    median_price_increase_percent: Annotated[Decimal | None, Field(examples=["6.25"])]
-    stores: list[ActivityStore]
-    """
-    Stores with at least one event in the window.
-    """
-    to: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    totals: ActivityCounts
-
-
-class ExploreFacets(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    brands: list[FacetOption]
-    categories: list[FacetOption]
-    conditions: list[FacetOption]
-    countries: list[FacetOption]
-    currencies: list[FacetOption]
-    stores: list[FacetOption]
-    variants: list[FacetOption]
-
-
-class ExploreOverview(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    categories: list[CoverageBucket]
-    countries: list[CoverageBucket]
-    stores: list[CoverageBucket]
-    totals: ExploreOverviewTotals
-
-
-class ExploreStores(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    countries: list[CountryState]
-    stores: list[StoreState]
-
-
 class Import(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
     created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     error_count: Annotated[int, Field(examples=[3], ge=0)]
+    """
+    Records that could not be read.
+    """
     finished: bool
     """
     Whether the Import has reached a final status.
     """
     id: Annotated[str, Field(examples=["kx79d3q8z2c4v1m6x5t0r9wbn2f7egtp"])]
     name: Annotated[str, Field(examples=["catalog.csv"])]
+    new_pdps: Annotated[int, Field(examples=[310], ge=0)]
+    """
+    Of those, the organization's first PDP of a product, charged as new.
+    """
+    pdps: Annotated[int, Field(examples=[1250], ge=0)]
+    """
+    PDPs published and billed.
+    """
     status: ImportStatus
     status_reason: Annotated[str | None, Field(examples=[None])] = None
-    success_count: Annotated[int, Field(examples=[1250], ge=0)]
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
+    """
+    The Store the Import reads into.
+    """
     updated_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
 
 
-class ItemOffer(BaseModel):
+class ImportEvent(BaseModel):
+    """
+    An Import event's body. `data` is the Import as `GET /v1/imports/{id}` returns it.
+    """
+
     model_config = ConfigDict(
         extra="allow",
     )
-    availability: OfferAvailability
-    compare_at_price: PriceAmount | None = None
-    condition: OfferCondition
-    currency: CurrencyCode
-    price: PriceAmount
-    seller_key: Annotated[str, Field(examples=["www.example-store.com-US"])]
-    seller_name: Annotated[str, Field(examples=["Example Store"])]
-    seller_type: OfferSellerType
-    stock_level: OfferStockLevel
-
-
-class ItemSku(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    attributes: Annotated[
-        dict[str, list[str]],
-        Field(examples=[{"color": ["Black"], "size": ["10"], "target_gender": ["Unisex"]}]),
-    ]
+    created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     """
-    Concrete normalized taxonomy values for this SKU; never option markers.
+    When the event happened.
     """
-    identifiers: SkuIdentifiers
-    images: Annotated[
-        list[str],
-        Field(examples=[["https://cdn.example-store.com/images/trail-runner-2-black.jpg"]]),
-    ]
-    offer_coverage: Coverage
-    offers: list[ItemOffer]
-    options: Annotated[dict[str, Any], Field(examples=[{"color": "Black", "size": "10"}])]
-    sku_properties: Annotated[dict[str, Any], Field(examples=[{"colorDescription": "Black/White"}])]
-    source_sku_id: Annotated[str, Field(examples=["TR2-BLK-10"])]
-    videos: Annotated[
-        list[str], Field(examples=[["https://cdn.example-store.com/videos/trail-runner-2.mp4"]])
-    ]
+    data: Import
+    id: Annotated[str, Field(examples=["evt_jh71x4q9c2v8m3z6t5r0n9wbf2p7akdq"])]
+    """
+    `evt_` and an id that stays the same across retries and redeliveries, also sent as the
+    `webhook-id` header. Deduplicate by it.
+    """
+    type: Annotated[str, Field(examples=["import.completed"])]
+    """
+    The event type: the key of this event under the contract's `webhooks`.
+    """
 
 
 class MarketVariant(BaseModel):
@@ -1605,7 +1688,10 @@ class MarketVariant(BaseModel):
     brand: Annotated[str, Field(examples=["Northwind"])]
     category_id: Annotated[str, Field(examples=["aa-8-8"])]
     category_path: Annotated[str, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
-    condition: OfferCondition
+    condition: Annotated[str, Field(examples=["new"])]
+    """
+    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
+    """
     country: CountryCode
     currency: CurrencyCode
     current_offer_count: Annotated[int, Field(ge=0)]
@@ -1614,7 +1700,7 @@ class MarketVariant(BaseModel):
     lowest_price: PriceAmount | None
     median_price: Decimal | None
     """
-    Exact median of eligible Store prices, or null without an eligible Offer.
+    Exact median of eligible Store prices, or null without an eligible offer.
     """
     options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "10"}])]
     price_spread: PriceAmount | None
@@ -1638,35 +1724,53 @@ class MarketVariantPage(BaseModel):
     """
     Opaque cursor for the next page; `null` on the final page.
     """
+    unmatched_sku_count: Annotated[int, Field(ge=0)]
+    """
+    SKUs on their page in the country, or in every country without one, not matched to a
+    Variant yet, so in no market; `store_id`, `brand` and `category_id` do not narrow it.
+    """
 
 
 class Offer(BaseModel):
+    """
+    A SKU's current offer of one seller, currency and condition, as the read `pdp_id` observed
+    it.
+    """
+
     model_config = ConfigDict(
         extra="allow",
     )
     availability: OfferAvailability
-    capture_id: Annotated[str, Field(examples=["234070802181193728"])]
     compare_at_price: PriceAmount | None
-    condition: OfferCondition
+    condition: Annotated[str, Field(examples=["new"])]
+    """
+    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
+    """
     country: CountryCode
     currency: CurrencyCode
     gtin: Annotated[str, Field(examples=["00194956623456"])]
-    item_id: Annotated[str, Field(examples=["234070802181193728"])]
     listing_id: Annotated[str, Field(examples=["1780130042449153771"])]
     listing_title: Annotated[str, Field(examples=["Trail Runner 2"])]
     observed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
     observed_at_basis: Annotated[str, Field(examples=["acquired"])]
-    offer_id: Annotated[str, Field(examples=["6718083383825458800"])]
-    price: PriceAmount
-    seller_key: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    pdp_id: Annotated[str, Field(examples=["234070802181193728"])]
+    price: PriceAmount | None
+    seller_key: Annotated[str, Field(examples=["example-store.com-US"])]
     seller_name: Annotated[str, Field(examples=["Example Store"])]
-    sku: Annotated[str, Field(examples=["TR2-BLK-10"])]
+    sku_id: Annotated[str, Field(examples=["6718083383825458800"])]
+    sku_key: Annotated[str, Field(examples=["sku:10:TR2-BLK-10"])]
+    """
+    The SKU's key within its Listing: the store's SKU code, else its option values. Compare
+    it; never parse it. `sku_id` is what a PDP's SKUs, offers and Changes share.
+    """
     source_id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
     source_kind: Annotated[str, Field(examples=["run"])]
-    source_sku_id: Annotated[str, Field(examples=["TR2-BLK-10"])]
+    """
+    Known values: `run`, `import`. Others may be added.
+    """
     stock_level: OfferStockLevel
     store_host: Annotated[str, Field(examples=["www.example-store.com"])]
-    store_id: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
     url: Annotated[str, Field(examples=["https://www.example-store.com/products/trail-runner-2"])]
 
 
@@ -1675,11 +1779,91 @@ class OfferPage(BaseModel):
         extra="allow",
     )
     data: list[Offer]
-    next_cursor: Annotated[
-        str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
+    """
+    The current offer of each offer series of the Variant's SKUs, available first, then by
+    price within each country.
+    """
+    has_more: bool
+    """
+    More current offers exist than `limit` returned.
+    """
+
+
+class OwnStore(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    source: OwnStoreSource
+
+
+class PdpOffer(BaseModel):
+    """
+    One normalized offer the read listed, in seller, currency and condition order.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    availability: OfferAvailability
+    compare_at_price: PriceAmount | None
+    condition: Annotated[str, Field(examples=["new"])]
+    """
+    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
+    """
+    currency: CurrencyCode
+    price: PriceAmount | None
+    seller_key: Annotated[str, Field(examples=["example-store.com-US"])]
+    seller_name: Annotated[str, Field(examples=["Example Store"])]
+    seller_type: OfferSellerType
+    stock_level: OfferStockLevel
+
+
+class PdpSku(BaseModel):
+    """
+    One SKU the page lists, in page order.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    attributes: Annotated[
+        dict[str, list[str]],
+        Field(examples=[{"color": ["Black"], "size": ["10"], "target_gender": ["Unisex"]}]),
     ]
     """
-    Opaque cursor for the next page; `null` on the final page.
+    What its option values express, as taxonomy value names. Its complete attributes are the
+    product's plus these.
+    """
+    identifiers: PdpSkuIdentifiers
+    images: Annotated[
+        list[str],
+        Field(examples=[["https://cdn.example-store.com/images/trail-runner-2-black.jpg"]]),
+    ]
+    """
+    The images the page ties to this SKU and not to every SKU; those it
+    shows for every SKU are only in the PDP's `images`.
+    """
+    offers: list[PdpOffer]
+    """
+    Empty when the page shows the SKU without a price.
+    """
+    options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "10"}])]
+    """
+    The store's labels, by option `key`.
+    """
+    properties: Annotated[dict[str, Any], Field(examples=[{"colorCode": "010"}])]
+    """
+    The store's properties of this SKU.
+    """
+    sku_id: Annotated[str, Field(examples=["6718083383825458800"])]
+    """
+    The SKU, the same in every PDP of its Listing: its offers and Changes name it by
+    `sku_id`. Compare it, never parse it.
+    """
+    sku_key: Annotated[str, Field(examples=["sku:10:TR2-BLK-10"])]
+    """
+    The SKU's key within its Listing: the store's SKU code, else its option values. Compare
+    it, never parse it.
     """
 
 
@@ -1687,18 +1871,18 @@ class PriceMovementsAnalysis(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    analysis_id: AnalysisId
+    analysis_id: Annotated[str, Field(examples=["price_position"])]
+    """
+    Known values: `price_position`, `price_movements`, `assortment_overlap`, `availability_changes`. Others may be added.
+    """
     coverage: PriceMovementsCoverage
     data: list[PriceMovementRow]
+    """
+    At most `limit` rows of evidence, sorted; the summary and coverage span the whole scope.
+    """
     freshness: AnalysisFreshness
     generated_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     issues: list[AnalysisIssue]
-    next_cursor: Annotated[
-        str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
-    ]
-    """
-    Opaque cursor for the next page; `null` on the final page.
-    """
     scope: PriceMovementsScope
     status: AnalysisStatus
     summary: PriceMovementsSummary
@@ -1729,69 +1913,17 @@ class PricePositionRow(BaseModel):
     lowest_comparison_evidence: PricePositionEvidence
     lowest_comparison_price: PriceAmount
     lowest_comparison_store_host: Annotated[str, Field(examples=["www.example-outlet.com"])]
-    lowest_comparison_store_id: Annotated[str, Field(examples=["www.example-outlet.com-US"])]
+    lowest_comparison_store_id: Annotated[str, Field(examples=["example-outlet.com-US"])]
     options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "10"}])]
     product_id: Annotated[str, Field(examples=["233680273479376896"])]
     reference_evidence: PricePositionEvidence
     reference_price: PriceAmount
     reference_rank: Annotated[int, Field(ge=0)]
     reference_store_host: Annotated[str, Field(examples=["www.example-store.com"])]
-    reference_store_id: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    reference_store_id: Annotated[str, Field(examples=["example-store.com-US"])]
     store_count: Annotated[int, Field(ge=0)]
     title: Annotated[str, Field(examples=["Trail Runner 2"])]
     variant_id: Annotated[str, Field(examples=["233680273479376902"])]
-
-
-class QueryColumnModel(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    data_type: Annotated[str, Field(examples=["LowCardinality(String)"])]
-    description: Annotated[str, Field(examples=["Changed entity type."])]
-    json_schema: Annotated[
-        str | None, Field(examples=['{"type":"array","items":{"type":"string"}}'])
-    ] = None
-    """
-    Schema of the JSON text a String column stores; absent for other columns.
-    """
-    name: Annotated[str, Field(examples=["entity"])]
-    usage: QueryColumnUsage
-    values: Annotated[
-        list[str], Field(examples=[["product", "variant", "listing", "offer", "store", "review"]])
-    ]
-    """
-    Complete stored vocabulary for enumerated string columns; empty otherwise.
-    """
-
-
-class QueryEntityModel(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    columns: list[QueryColumnModel]
-    description: Annotated[
-        str,
-        Field(
-            examples=[
-                "Read-only effective Offer set from current Listings, with original source lineage."
-            ]
-        ),
-    ]
-    grain: Annotated[
-        str, Field(examples=["One effective Offer per Listing, seller, currency and condition."])
-    ]
-    name: Annotated[str, Field(examples=["current_offers"])]
-    rules: Annotated[
-        list[str],
-        Field(
-            examples=[
-                [
-                    "Query this view directly without FINAL: it resolves the current Listing versions itself."
-                ]
-            ]
-        ),
-    ]
-    table: Annotated[str, Field(examples=["extralt.current_offers"])]
 
 
 class ReviewEvidence(BaseModel):
@@ -1800,175 +1932,138 @@ class ReviewEvidence(BaseModel):
     )
     data: list[ReviewSignal]
     """
-    At most 100 source aggregates, each counted once even when shared by SKUs.
+    The newest 100 ratings, one per Listing, each counted once even when shared by SKUs.
     """
     has_more: bool
-    scope_count: Annotated[int, Field(ge=0)]
+    listing_count: Annotated[int, Field(ge=0)]
     """
-    Full count of distinct current Store/source review scopes for this Variant.
+    Listings with a rating that list this Variant on their page.
     """
 
 
-class Robot(BaseModel):
+class RunPage(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    data: list[RunSummary]
+    next_cursor: Annotated[
+        str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
+    ] = None
+    """
+    Opaque cursor for the next page; `null` on the final page.
+    """
+
+
+class Scope(BaseModel):
+    """
+    Which of a Store's products a Run reads. Each field narrows the store and one left
+    out narrows nothing, so `{}` reads the whole store. `products: known` takes no
+    `pages`, `filters` need `products: known`, and `products: new` takes no
+    `not_read_within_hours`.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    filters: ScopeFilters | None = None
+    """
+    Only known products in, or not in, these categories and brands.
+    """
+    not_read_within_hours: Annotated[int | None, Field(ge=1, le=8784)] = None
+    """
+    Only products the organization's Runs haven't read in this many hours before the
+    Run starts; Imports don't count. Left out, the Run skips nothing.
+    """
+    pages: Annotated[
+        list[str] | None,
+        Field(
+            examples=[["https://www.example-store.com/collections/running"]],
+            max_length=100,
+            min_length=1,
+        ),
+    ] = None
+    """
+    Only these pages: 1 to 100 product or category page URLs on the Store's host.
+    The crawl reads each page's product, or the products a category page lists.
+    """
+    products: ScopeProducts | None = None
+    """
+    `known`: only the products already in the organization's data for this Store,
+    revisited without crawling the store, even after they leave its category pages.
+    `new`: only the products not in it, found anywhere in the store or on the `pages`
+    given; a product the store removed and brought back is in it, and so is one only
+    an Import brought, when the Import gave its page URL.
+    """
+
+
+class Store(BaseModel):
+    """
+    A store's website in one country, as the organization tracks it.
+    """
+
     model_config = ConfigDict(
         extra="allow",
     )
     country: CountryCode
+    crawler: StoreCrawler
     created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    finished: bool
+    host: Annotated[str, Field(examples=["example-store.com"])]
     """
-    Whether the Robot build has reached a final status.
+    The store's host, lower case and without `www.`.
     """
-    host: Annotated[str, Field(examples=["www.example-store.com"])]
-    id: Annotated[str, Field(examples=["jd7c4hq2zr8m1v6x9t3k5n0wbe2f7ays"])]
-    language: LanguageCode | None = None
-    name: Annotated[str, Field(examples=["example-store_com_US"])]
-    refusal: RobotRefusal | None = None
+    id: Annotated[str, Field(examples=["example-store.com-US"])]
+    """
+    `{host}-{COUNTRY}`, the `store_id` every Run, PDP and analytics answer names it by.
+    It never changes.
+    """
+    language: LanguageCode | None
+    own: OwnStore | None
+    platform: Annotated[str | None, Field(examples=["shopify"])]
     run_count: Annotated[int, Field(examples=[4], ge=0)]
-    status: RobotStatus
-    status_reason: Annotated[str | None, Field(examples=[None])] = None
+    state: StoreState | None
+    tracked: bool
+    """
+    Whether the Store is in the Stores list. Untracking hides it and keeps its data; adding
+    it again tracks it again.
+    """
     updated_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
 
 
-class RobotPage(BaseModel):
+class StoreEvent(BaseModel):
+    """
+    A Store event's body. `data` is the Store as `GET /v1/stores/{store_id}` returns it, with
+    `state` null: an event never reads the analytics store.
+    """
+
     model_config = ConfigDict(
         extra="allow",
     )
-    data: list[Robot]
+    created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+    """
+    When the event happened.
+    """
+    data: Store
+    id: Annotated[str, Field(examples=["evt_jh71x4q9c2v8m3z6t5r0n9wbf2p7akdq"])]
+    """
+    `evt_` and an id that stays the same across retries and redeliveries, also sent as the
+    `webhook-id` header. Deduplicate by it.
+    """
+    type: Annotated[str, Field(examples=["store.ready"])]
+    """
+    The event type: the key of this event under the contract's `webhooks`.
+    """
+
+
+class StorePage(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    data: list[Store]
     next_cursor: Annotated[
         str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
     ] = None
     """
     Opaque cursor for the next page; `null` on the final page.
-    """
-
-
-class Run(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    auto_enrich: bool
-    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
-    created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    extracted: Annotated[int, Field(examples=[100], ge=0)]
-    finished: bool
-    """
-    Whether the Run has reached a final status. A restarted Run is unfinished again.
-    """
-    finished_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
-    """
-    When the Run reached its final status; `null` while it is unfinished.
-    """
-    id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
-    in_queue: Annotated[int, Field(ge=0)]
-    name: Annotated[str, Field(examples=["example-store_com_US_4"])]
-    robot_id: Annotated[str, Field(examples=["jd7c4hq2zr8m1v6x9t3k5n0wbe2f7ays"])]
-    robot_name: Annotated[str, Field(examples=["example-store_com_US"])]
-    start_urls: Annotated[
-        list[str] | None, Field(examples=[["https://www.example-store.com/collections/running"]])
-    ] = None
-    started_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
-    status: RunStatus
-    status_reason: Annotated[str | None, Field(examples=["Budget reached"])] = None
-    triggered_by: RunTrigger
-    updated_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
-
-
-class RunSummary(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    auto_enrich: bool
-    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
-    created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    extracted: Annotated[int, Field(examples=[100], ge=0)]
-    finished: bool
-    """
-    Whether the Run has reached a final status. A restarted Run is unfinished again.
-    """
-    finished_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
-    """
-    When the Run reached its final status; `null` while it is unfinished.
-    """
-    id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
-    in_queue: Annotated[int, Field(ge=0)]
-    name: Annotated[str, Field(examples=["example-store_com_US_4"])]
-    robot_id: Annotated[str, Field(examples=["jd7c4hq2zr8m1v6x9t3k5n0wbe2f7ays"])]
-    robot_name: Annotated[str, Field(examples=["example-store_com_US"])]
-    started_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
-    status: RunStatus
-    status_reason: Annotated[str | None, Field(examples=["Budget reached"])] = None
-    triggered_by: RunTrigger
-    updated_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
-
-
-class Schedule(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    auto_enrich: bool
-    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
-    cadence: Cadence
-    created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    enabled: bool
-    id: Annotated[str, Field(examples=["ks7a3m9q2x8c1v6z4t5r0n7wbh2f9pdg"])]
-    last_run_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
-    last_run_id: Annotated[str | None, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])] = None
-    name: Annotated[str, Field(examples=["Daily price check"])]
-    next_run_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
-    pause_reason: SchedulePauseReason | None = None
-    robot_id: Annotated[str, Field(examples=["jd7c4hq2zr8m1v6x9t3k5n0wbe2f7ays"])]
-    robot_name: Annotated[str, Field(examples=["example-store_com_US"])]
-    start_urls: Annotated[
-        list[str] | None, Field(examples=[["https://www.example-store.com/collections/running"]])
-    ] = None
-    updated_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-
-
-class ScheduleCreateParams(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    auto_enrich: bool | None = None
-    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
-    cadence: Cadence
-    name: Annotated[str | None, Field(examples=["Daily price check"])] = None
-    robot_id: Annotated[str, Field(examples=["jd7c4hq2zr8m1v6x9t3k5n0wbe2f7ays"])]
-    start_urls: Annotated[
-        list[str] | None, Field(examples=[["https://www.example-store.com/collections/running"]])
-    ] = None
-
-
-class SchedulePage(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    data: list[Schedule]
-    next_cursor: Annotated[
-        str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
-    ] = None
-    """
-    Opaque cursor for the next page; `null` on the final page.
-    """
-
-
-class ScheduleUpdateParams(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    auto_enrich: bool | None = None
-    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
-    """
-    Omit to preserve, set to null to clear, or provide a positive value.
-    """
-    cadence: Cadence | None = None
-    name: Annotated[str | None, Field(examples=["Daily price check"])] = None
-    robot_id: Annotated[str | None, Field(examples=["jd7c4hq2zr8m1v6x9t3k5n0wbe2f7ays"])] = None
-    start_urls: Annotated[
-        list[str] | None, Field(examples=[["https://www.example-store.com/collections/running"]])
-    ] = None
-    """
-    Omit to preserve, set to null to clear, or provide URLs.
     """
 
 
@@ -1983,22 +2078,30 @@ class Variant(BaseModel):
     brand: Annotated[str, Field(examples=["Northwind"])]
     category_id: Annotated[str, Field(examples=["aa-8-8"])]
     category_path: Annotated[str, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
-    gtin: Annotated[str, Field(examples=["00194956623456"])]
+    gtins: Annotated[list[str], Field(examples=[["00196153234567"]])]
+    """
+    GTIN-14s and manufacturer part numbers observed on the Variant's SKUs.
+    """
     images: Annotated[
         list[str],
         Field(examples=[["https://cdn.example-store.com/images/trail-runner-2-black.jpg"]]),
     ]
     lifecycle: EntityLifecycle
-    mpn: Annotated[str, Field(examples=["TR2-BLK"])]
+    """
+    First and last listed across the Variant's SKUs; removed once none is on its page, at
+    the latest evidence of that.
+    """
+    mpns: Annotated[list[str], Field(examples=[["DV1234-001"]])]
     options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "10"}])]
-    product_field_evidence: list[FieldEvidence]
     product_id: Annotated[str, Field(examples=["233680273479376896"])]
     product_lifecycle: EntityLifecycle
     product_title: Annotated[str, Field(examples=["Trail Runner 2"])]
     reviews: ReviewEvidence
-    subtitle: Annotated[str, Field(examples=["Waterproof running shoe"])]
     title: Annotated[str, Field(examples=["Trail Runner 2"])]
-    variant_field_evidence: list[FieldEvidence]
+    """
+    The English title of the Listing whose content its Product shows: the brand's own Store
+    first, then the most recently read.
+    """
     variant_id: Annotated[str, Field(examples=["233680273479376902"])]
     vertical_id: Annotated[str, Field(examples=["aa"])]
 
@@ -2034,22 +2137,47 @@ class WebhookCreateParams(BaseModel):
     """
 
 
+class Activity(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    bucket: ActivityInterval
+    buckets: list[ActivityBucket]
+    """
+    Every bucket from the one holding `from` to the one holding the window end, in order,
+    including empty ones.
+    """
+    from_: Annotated[AwareDatetime, Field(alias="from", examples=["2026-09-28T08:14:03Z"])]
+    median_price_decrease_percent: Annotated[Decimal | None, Field(examples=["-8.5"])]
+    """
+    Median percentage change of the price decreases, truncated to six fractional digits;
+    null without a decrease from a positive price.
+    """
+    median_price_increase_percent: Annotated[Decimal | None, Field(examples=["6.25"])]
+    stores: list[ActivityStore]
+    """
+    Stores with at least one event in the window.
+    """
+    to: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+    totals: ActivityCounts
+
+
 class AssortmentOverlapAnalysis(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    analysis_id: AnalysisId
+    analysis_id: Annotated[str, Field(examples=["price_position"])]
+    """
+    Known values: `price_position`, `price_movements`, `assortment_overlap`, `availability_changes`. Others may be added.
+    """
     coverage: AssortmentOverlapCoverage
     data: list[AssortmentOverlapRow]
+    """
+    At most `limit` rows of evidence, sorted; the summary and coverage span the whole scope.
+    """
     freshness: AnalysisFreshness
     generated_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     issues: list[AnalysisIssue]
-    next_cursor: Annotated[
-        str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
-    ]
-    """
-    Opaque cursor for the next page; `null` on the final page.
-    """
     scope: AssortmentOverlapScope
     status: AnalysisStatus
     summary: AssortmentOverlapSummary
@@ -2059,93 +2187,116 @@ class AvailabilityChangesAnalysis(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    analysis_id: AnalysisId
+    analysis_id: Annotated[str, Field(examples=["price_position"])]
+    """
+    Known values: `price_position`, `price_movements`, `assortment_overlap`, `availability_changes`. Others may be added.
+    """
     coverage: AvailabilityChangesCoverage
     data: list[AvailabilityChangeRow]
+    """
+    At most `limit` rows of evidence, sorted; the summary and coverage span the whole scope.
+    """
     freshness: AnalysisFreshness
     generated_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     issues: list[AnalysisIssue]
-    next_cursor: Annotated[
-        str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
-    ]
-    """
-    Opaque cursor for the next page; `null` on the final page.
-    """
     scope: AvailabilityChangesScope
     status: AnalysisStatus
     summary: AvailabilityChangesSummary
-
-
-class CaptureOffer(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    availability: CaptureAvailability
-    condition: Annotated[str | None, Field(examples=["new"])] = None
-    price: CapturePrice
-    seller: Annotated[str | None, Field(examples=["Example Store"])] = None
-    seller_type: Annotated[str | None, Field(examples=["1p"])] = None
-
-
-class CaptureSku(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    identifiers: SkuIdentifiers | None = None
-    offer_coverage: Coverage
-    offers: list[CaptureOffer] | None = None
-    opt1: Annotated[str | None, Field(examples=["Black"])] = None
-    opt2: Annotated[str | None, Field(examples=["10"])] = None
-    opt3: Annotated[str | None, Field(examples=[None])] = None
-    sku_properties: Annotated[dict[str, Any], Field(examples=[{"colorDescription": "Black/White"}])]
 
 
 class Change(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
+    after: dict[str, Any]
+    """
+    The values of `fields` after a content Change, likewise.
+    """
     after_availability: OfferAvailability | None
     after_offer: ChangeOffer | None
-    after_offer_ids: list[str]
     after_price: PriceAmount | None
+    before: dict[str, Any]
+    """
+    The values of `fields` before a content Change, by column; empty otherwise. A column
+    that was null or an empty object there is absent.
+    """
     before_availability: OfferAvailability | None
     before_offer: ChangeOffer | None
-    before_offer_ids: list[str]
     before_price: PriceAmount | None
     brand: Annotated[str, Field(examples=["Northwind"])]
     check_id: str | None
-    condition: OfferCondition | None
+    condition: str | None
     country: CountryCode | None
     currency: CurrencyCode | None
     detected_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     """
-    Processing time; `observed_at` defines the window.
+    When the producer wrote it; `observed_at` defines the window.
     """
-    entity: ChangeEntity
-    entity_id: str
-    event: ChangeEvent
-    field: str
+    entity: Annotated[str, Field(examples=["offer"])]
+    """
+    What a Change is about: a Listing (a store product page), one of its SKUs (a
+    configuration), or one offer series of a SKU (a seller, currency and condition).
+
+    Known values: `listing`, `sku`, `offer`. Others may be added.
+    """
+    event: Annotated[str, Field(examples=["price_changed"])]
+    """
+    Known values: `added`, `removed`, `reappeared`, `price_changed`, `compare_at_price_changed`, `availability_changed`, `content_changed`. Others may be added.
+    """
+    fields: list[str]
+    """
+    The content columns a content Change edited: the Listing's (`title`, `description`,
+    `images`, `options`...) or the SKU's (`images`, `gtin`, `options`...). Empty otherwise.
+    """
     id: str
-    item_id: Annotated[str | None, Field(examples=["234070802181193728"])]
-    listing_id: Annotated[str | None, Field(examples=["1780130042449153771"])]
+    implied: bool
+    """
+    Its Listing's, or for an offer its SKU's, same Change in the same read or check
+    stands for it. Always false unless `include_implied` asked for implied Changes.
+    """
+    listing_id: Annotated[str, Field(examples=["1780130042449153771"])]
     observation_id: Annotated[str, Field(examples=["8130567201457302311"])]
+    """
+    The read or check the Change was observed in.
+    """
     observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    offer_key: str
     options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "10"}])]
+    pdp_id: Annotated[str | None, Field(examples=["234070802181193728"])]
     product_id: Annotated[str | None, Field(examples=["233680273479376896"])]
-    review_scope_key: str
+    """
+    The SKU's current Product; null for a Listing Change and until matching has matched
+    the SKU.
+    """
     run_id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
+    """
+    The Run the Change was observed in; empty when an Import observed it.
+    """
     seller: str
+    """
+    The offer's seller as observed; empty for a Listing or SKU Change.
+    """
+    seller_key: Annotated[str, Field(examples=["example-store.com-US"])]
+    """
+    The offer series' seller key; empty for a Listing or SKU Change.
+    """
+    sku_id: Annotated[str | None, Field(examples=["6718083383825458800"])]
+    """
+    The SKU of a SKU or offer Change; null for a Listing Change.
+    """
     store_host: Annotated[str, Field(examples=["www.example-store.com"])]
-    store_id: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
     title: Annotated[str, Field(examples=["Trail Runner 2"])]
     """
-    Current display information; observation-time evidence remains in before/after.
+    Current display information; observation-time evidence stays in the offers.
     """
     url: Annotated[
         str | None, Field(examples=["https://www.example-store.com/products/trail-runner-2"])
     ]
     variant_id: Annotated[str | None, Field(examples=["233680273479376902"])]
+    """
+    The SKU's current Variant; null for a Listing Change and until matching has matched
+    the SKU.
+    """
 
 
 class ChangePage(BaseModel):
@@ -2166,80 +2317,45 @@ class ChangePage(BaseModel):
     """
     summary: list[ChangeCount]
     to: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    window: ChangeWindow
-
-
-class Enrichment(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
-    changes: ActivityCounts | None = None
-    created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    duration_ms: Annotated[int | None, Field(examples=[36093], ge=0)] = None
-    errors: Annotated[int, Field(ge=0)]
-    finished: bool
+    window: Annotated[str, Field(examples=["1w"])]
     """
-    Whether the Enrichment has reached a final status.
-    """
-    finished_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
-    """
-    When the Enrichment reached its final status; `null` while it is unfinished.
-    """
-    id: Annotated[str, Field(examples=["nd73k8q2z9x4c1v6m5t0r8wbs2f6ahjn"])]
-    processed: Annotated[int, Field(examples=[100], ge=0)]
-    source: EnrichmentSource
-    started_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
-    status: EnrichmentStatus
-    status_reason: Annotated[str | None, Field(examples=["Budget reached"])] = None
-    triggered_by: EnrichmentTrigger
-    updated_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
-
-
-class EnrichmentCreateParams(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
-    source: EnrichmentSource
-
-
-class EnrichmentPage(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    data: list[Enrichment]
-    next_cursor: Annotated[
-        str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
-    ] = None
-    """
-    Opaque cursor for the next page; `null` on the final page.
+    Known values: `1h`, `1d`, `1w`, `1m`. Others may be added.
     """
 
 
-class Item(BaseModel):
+class Pdp(BaseModel):
     """
-    Scalar text columns use an empty string for absence, matching exports.
+    One product detail page read, as the read recorded it: the page's content, merchandising and
+    Extralt's reading at that read, its rating, the SKUs it listed with the offers it listed for
+    each, its raw bodies, times and billing. The Listing's edits since are its Changes.
     """
 
     model_config = ConfigDict(
         extra="allow",
     )
-    aggregate_currency: CurrencyCode | None = None
-    analytics_eligibility: Annotated[str, Field(examples=["eligible"])]
     attributes: Annotated[
         dict[str, list[str]],
         Field(examples=[{"color": ["Black"], "size": ["10"], "target_gender": ["Unisex"]}]),
     ]
     """
-    Taxonomy values shared by the Item. [] means unknown; ["__option"] means
-    the value varies by variant and refers to the option with the same key.
+    The category's attributes that no option sets, as English taxonomy value names; `[]` is
+    unknown. A SKU's own attributes are on the SKU.
     """
     brand: Annotated[str, Field(examples=["Northwind"])]
-    capture_id: Annotated[str, Field(examples=["234070802181193728"])]
-    category_id: Annotated[str, Field(examples=["aa-8-8"])]
-    category_path: Annotated[str, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
-    country: CountryCode
+    """
+    The canonical brand, as in Explore.
+    """
+    category: PdpCategory
+    color: Annotated[str, Field(examples=["Black/Volt"])]
+    """
+    The page's colour, the colourway's name when colour is not an option.
+    """
+    content_observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+    """
+    When the body the read was parsed from was fetched: `observed_at` on a full read, the
+    stored page's fetch time when the Run reused it.
+    """
+    country: Annotated[str, Field(examples=["US"])]
     description: Annotated[
         str,
         Field(
@@ -2248,54 +2364,117 @@ class Item(BaseModel):
             ]
         ),
     ]
-    enrichment_id: Annotated[str, Field(examples=["nd73k8q2z9x4c1v6m5t0r8wbs2f6ahjn"])]
+    en: PdpEnglish
+    features: Annotated[list[str], Field(examples=[["Recycled mesh upper", "Rock plate"]])]
+    """
+    The page's bullet points.
+    """
+    first_seen: bool
+    """
+    Whether this was the organization's first PDP of this `listing_id`, charged as new.
+    """
     id: Annotated[str, Field(examples=["234070802181193728"])]
+    """
+    Unique within the organization.
+    """
     image_text: Annotated[list[str], Field(examples=[["NORTHWIND"]])]
+    """
+    Text printed on the product, read from its images.
+    """
     images: Annotated[
-        list[str] | None,
+        list[str],
         Field(examples=[["https://cdn.example-store.com/images/trail-runner-2-black.jpg"]]),
-    ] = None
-    in_stock_count: Annotated[int, Field(examples=[2], ge=0)]
-    is_brand_source: bool
-    max_price: PriceAmount
-    min_price: PriceAmount
-    observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    observed_at_basis: Annotated[str, Field(examples=["acquired"])]
-    offer_count: Annotated[int, Field(examples=[3], ge=0)]
-    options: list[ItemOptionAxis]
-    product_id: Annotated[str, Field(examples=["7981245563150"])]
-    product_title: Annotated[str, Field(examples=["Trail Runner 2"])]
-    publication_date: Annotated[str | None, Field(examples=["2026-03-01"])] = None
-    review_count: Annotated[int | None, Field(examples=[128], ge=0)] = None
-    review_score: Annotated[int | None, Field(examples=[92], ge=0)] = None
-    signals: Annotated[
-        dict[str, Any],
-        Field(examples=[{"style": "technical outdoor", "use_context": "trail running"}]),
     ]
-    sku_coverage: Coverage
-    skus: list[ItemSku]
-    source_id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
-    source_kind: Annotated[str, Field(examples=["run"])]
-    source_started_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    source_title: Annotated[str, Field(examples=["Trail Runner 2"])]
-    store_host: Annotated[str, Field(examples=["www.example-store.com"])]
-    store_id: Annotated[str, Field(examples=["www.example-store.com-US"])]
+    """
+    The page's images, once each, in order.
+    """
+    inferred_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+    """
+    When Extralt's reading (`en`, `category`, `attributes`, `signals`, `image_text`) was
+    inferred. It is reused until Extralt revises it, so it can be much older than the content.
+    """
+    is_brand_source: bool
+    """
+    Whether the Store is the brand's own.
+    """
+    language: Annotated[str, Field(examples=["en"])]
+    listing_id: Annotated[str, Field(examples=["1780130042449153771"])]
+    """
+    The Listing the page read is of: one store product, whichever URL, product id, native
+    key or Import id reached it. Compare it, never parse it. The page as it is now is the
+    latest PDP of its `listing_id`.
+    """
+    measurements: Annotated[dict[str, Any], Field(examples=[{"Weight": "290 g"}])]
+    """
+    The page's physical measurements, as it states them.
+    """
+    observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+    """
+    When prices and availability were observed: at acquisition for a Run; for an Import, the
+    time its record states, else the file's receipt.
+    """
+    options: Annotated[
+        list[PdpOptionAxis],
+        Field(
+            examples=[
+                [
+                    {"key": "color", "label": "Color", "size": False, "values": ["Black"]},
+                    {"key": "size", "label": "Size", "size": True, "values": ["9", "10"]},
+                ]
+            ]
+        ),
+    ]
+    """
+    What the product varies on, as the store shows it.
+    """
+    properties: Annotated[
+        dict[str, Any], Field(examples=[{"Drop": "8 mm", "Upper": "Recycled mesh"}])
+    ]
+    """
+    The page's spec table, as it states it.
+    """
+    publication_date: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
+    rating: PdpRating
+    signals: PdpSignals
+    skus: list[PdpSku]
+    """
+    Every SKU the page lists, priced or not.
+    """
+    source: PdpSource
+    source_product_group_id: Annotated[str, Field(examples=["TR2"])]
+    """
+    The id the store groups the product under, shared by the pages of its other option
+    values; empty when the page states none.
+    """
+    source_product_id: Annotated[str, Field(examples=["7981245563150"])]
+    """
+    The store's own product id; empty when the page states none.
+    """
+    store_brand: Annotated[str, Field(examples=["Northwind"])]
+    """
+    The brand as the page states it; `brand` is the canonical one.
+    """
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
+    store_taxonomy: PdpStoreTaxonomy
     subtitle: Annotated[str, Field(examples=["Waterproof running shoe"])]
-    unknown_stock_count: Annotated[int, Field(ge=0)]
-    unpriced_skus: list[CaptureUnpricedSku]
+    title: Annotated[str, Field(examples=["Trail Runner 2"])]
+    """
+    In the page's language, like `subtitle` and `description`.
+    """
     url: Annotated[str, Field(examples=["https://www.example-store.com/products/trail-runner-2"])]
-    vertical_id: Annotated[str, Field(examples=["aa"])]
+    """
+    The page the read reached; empty when an imported record has none.
+    """
     videos: Annotated[
-        list[str] | None,
-        Field(examples=[["https://cdn.example-store.com/videos/trail-runner-2.mp4"]]),
-    ] = None
+        list[str], Field(examples=[["https://cdn.example-store.com/videos/trail-runner-2.mp4"]])
+    ]
 
 
-class ItemPage(BaseModel):
+class PdpPage(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    data: list[Item]
+    data: list[Pdp]
     next_cursor: Annotated[
         str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
     ] = None
@@ -2308,40 +2487,150 @@ class PricePositionAnalysis(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    analysis_id: AnalysisId
+    analysis_id: Annotated[str, Field(examples=["price_position"])]
+    """
+    Known values: `price_position`, `price_movements`, `assortment_overlap`, `availability_changes`. Others may be added.
+    """
     coverage: PricePositionCoverage
     data: list[PricePositionRow]
+    """
+    At most `limit` rows of evidence, sorted; the summary and coverage span the whole scope.
+    """
     freshness: AnalysisFreshness
     generated_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     issues: list[AnalysisIssue]
-    next_cursor: Annotated[
-        str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
-    ]
-    """
-    Opaque cursor for the next page; `null` on the final page.
-    """
     scope: PricePositionScope
     status: AnalysisStatus
     summary: PricePositionSummary
 
 
-class QueryDataModel(BaseModel):
+class Run(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    entities: list[QueryEntityModel]
-    relationships: list[QueryRelationshipModel]
-    rules: Annotated[
-        list[str], Field(examples=[["Generate one SELECT or WITH query that returns rows."]])
-    ]
-    semantics: list[QuerySemanticModel]
+    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
+    created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+    finished: bool
+    """
+    Whether the Run has reached a final status. A restarted Run is unfinished again.
+    """
+    finished_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
+    """
+    When the Run reached its final status; `null` while it is unfinished.
+    """
+    id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
+    in_queue: Annotated[int, Field(ge=0)]
+    name: Annotated[str, Field(examples=["example-store.com-US_4"])]
+    new_pdps: Annotated[int, Field(examples=[40], ge=0)]
+    """
+    Of those, the organization's first PDP of a product, charged as new.
+    """
+    pdps: Annotated[int, Field(examples=[100], ge=0)]
+    """
+    PDPs published and billed.
+    """
+    restartable_until: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = (
+        None
+    )
+    """
+    Until when the Run can be restarted, 30 days after its creation;
+    `null` when it can't be: it is unfinished or completed, or it is a
+    stopped or failed Run whose crawl captured no product.
+    """
+    scope: Scope
+    started_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
+    status: RunStatus
+    status_reason: Annotated[str | None, Field(examples=["Budget reached"])] = None
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
+    triggered_by: Annotated[str, Field(examples=["api"])]
+    """
+    Requests from the SDKs and MCP count as `api`.
+
+    Known values: `agent`, `api`, `dashboard`, `schedule`. Others may be added.
+    """
+    updated_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
 
 
-class RunPage(BaseModel):
+class RunCreateParams(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    data: list[RunSummary]
+    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
+    scope: Scope | None = None
+    """
+    The whole store when left out.
+    """
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
+    """
+    The Store to read, whose crawler must be `ready`.
+    """
+
+
+class RunEvent(BaseModel):
+    """
+    A Run event's body. `data` is the Run as `GET /v1/runs/{id}` returns it.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+    """
+    When the event happened.
+    """
+    data: Run
+    id: Annotated[str, Field(examples=["evt_jh71x4q9c2v8m3z6t5r0n9wbf2p7akdq"])]
+    """
+    `evt_` and an id that stays the same across retries and redeliveries, also sent as the
+    `webhook-id` header. Deduplicate by it.
+    """
+    type: Annotated[str, Field(examples=["run.completed"])]
+    """
+    The event type: the key of this event under the contract's `webhooks`.
+    """
+
+
+class Schedule(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
+    cadence: Cadence
+    created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+    enabled: bool
+    id: Annotated[str, Field(examples=["ks7a3m9q2x8c1v6z4t5r0n7wbh2f9pdg"])]
+    last_run_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
+    last_run_id: Annotated[str | None, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])] = None
+    name: Annotated[str, Field(examples=["Daily price check"])]
+    next_run_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])] = None
+    pause_reason: Annotated[str | None, Field(examples=[None])] = None
+    scope: Scope
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
+    updated_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+
+
+class ScheduleCreateParams(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
+    cadence: Cadence
+    name: Annotated[str | None, Field(examples=["Daily price check"])] = None
+    scope: Scope | None = None
+    """
+    The whole store when left out.
+    """
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
+    """
+    The Store each Run reads, whose crawler must be `ready`.
+    """
+
+
+class SchedulePage(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    data: list[Schedule]
     next_cursor: Annotated[
         str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
     ] = None
@@ -2350,88 +2639,18 @@ class RunPage(BaseModel):
     """
 
 
-class Capture(BaseModel):
-    """
-    Scalar text columns use an empty string for absence, matching exports.
-    """
-
+class ScheduleUpdateParams(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    age_group: Annotated[str, Field(examples=["adult"])]
-    brand: Annotated[str, Field(examples=["Northwind"])]
-    breadcrumbs: Annotated[str, Field(examples=["Home > Running > Shoes"])]
-    categories: Annotated[list[str] | None, Field(examples=[["Running Shoes"]])] = None
-    color: Annotated[str, Field(examples=["Black"])]
-    description: Annotated[
-        str,
-        Field(
-            examples=[
-                "A waterproof trail running shoe with a recycled mesh upper and a lugged outsole."
-            ]
-        ),
-    ]
-    extracted_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    gender: Annotated[str, Field(examples=["unisex"])]
-    handle: Annotated[str, Field(examples=["trail-runner-2"])]
-    id: Annotated[str, Field(examples=["234070802181193728"])]
-    image_url: Annotated[
-        str, Field(examples=["https://cdn.example-store.com/images/trail-runner-2-black.jpg"])
-    ]
-    images: Annotated[
-        list[CaptureImage] | None,
-        Field(
-            examples=[
-                [
-                    {
-                        "position": 1,
-                        "sku_ids": ["TR2-BLK-10"],
-                        "url": "https://cdn.example-store.com/images/trail-runner-2-black.jpg",
-                    }
-                ]
-            ]
-        ),
-    ] = None
-    observed_at_basis: Annotated[str, Field(examples=["acquired"])]
-    options: CaptureOptions | None = None
-    physical_measurements: Annotated[
-        dict[str, Any] | None, Field(examples=[{"weight": "280 g"}])
-    ] = None
-    product_id: Annotated[str, Field(examples=["7981245563150"])]
-    properties_dict: Annotated[
-        dict[str, Any] | None, Field(examples=[{"Upper": "Recycled mesh"}])
-    ] = None
-    properties_list: Annotated[
-        list[str] | None, Field(examples=[["Waterproof membrane", "Recycled mesh upper"]])
-    ] = None
-    publication_date: Annotated[str, Field(examples=["2026-03-01"])]
-    ratings_average: Annotated[float | None, Field(examples=[4.6])] = None
-    ratings_count: Annotated[float | None, Field(examples=[128])] = None
-    ratings_scale: Annotated[float | None, Field(examples=[5])] = None
-    sku_count: Annotated[int, Field(examples=[3], ge=0)]
-    sku_coverage: Coverage
-    skus: list[CaptureSku]
-    source_id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
-    source_kind: Annotated[str, Field(examples=["run"])]
-    subtitle: Annotated[str, Field(examples=["Waterproof running shoe"])]
-    tags: Annotated[list[str] | None, Field(examples=[["running", "waterproof"]])] = None
-    title: Annotated[str, Field(examples=["Trail Runner 2"])]
-    unpriced_skus: list[CaptureUnpricedSku]
-    url: Annotated[str, Field(examples=["https://www.example-store.com/products/trail-runner-2"])]
-    videos: Annotated[
-        list[str] | None,
-        Field(examples=[["https://cdn.example-store.com/videos/trail-runner-2.mp4"]]),
-    ] = None
-
-
-class CapturePage(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    data: list[Capture]
-    next_cursor: Annotated[
-        str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
-    ] = None
+    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
     """
-    Opaque cursor for the next page; `null` on the final page.
+    Omit to preserve, set to null to clear, or provide a positive value.
+    """
+    cadence: Cadence | None = None
+    name: Annotated[str | None, Field(examples=["Daily price check"])] = None
+    scope: Scope | None = None
+    store_id: Annotated[str | None, Field(examples=["example-store.com-US"])] = None
+    """
+    The Store each Run reads, whose crawler must be `ready`.
     """

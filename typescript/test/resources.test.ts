@@ -24,12 +24,22 @@ function client(
   });
 }
 
+const STORE = 'example-store.com-US';
+
 function run(fields: Record<string, unknown> = {}): Record<string, unknown> {
   return { ...example(successResponse('get_run').schema ?? {}), ...fields };
 }
 
+function store(crawler: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...example(successResponse('get_store').schema ?? {}),
+    id: STORE,
+    crawler: { status_reason: null, refusal: null, redirected_to: null, ...crawler },
+  };
+}
+
 describe('resources', () => {
-  it('iterates every item across pages', async () => {
+  it('iterates every Run across pages', async () => {
     const cursors: (string | null)[] = [];
     const extralt = client((request) => {
       const cursor = new URL(request.url).searchParams.get('cursor');
@@ -39,7 +49,7 @@ describe('resources', () => {
         : Response.json({ data: [run({ id: 'c' })], next_cursor: null });
     });
     const ids: string[] = [];
-    for await (const item of extralt.extract.runs.list({ limit: 2 })) ids.push(item.id);
+    for await (const run of extralt.runs.list({ limit: 2 })) ids.push(run.id);
     expect(ids).toEqual(['a', 'b', 'c']);
     expect(cursors).toEqual([null, '2']);
   });
@@ -55,7 +65,7 @@ describe('resources', () => {
       polledAt.push(Date.now());
       return Response.json(states.shift());
     });
-    const waiting = extralt.extract.runs.wait('run_1');
+    const waiting = extralt.runs.wait('run_1');
     await vi.advanceTimersByTimeAsync(10_000);
     const result = await waiting;
     expect(result.status).toBe('completed');
@@ -64,9 +74,32 @@ describe('resources', () => {
 
   it('gives up waiting with the job still running', async () => {
     const extralt = client(() => Response.json(run({ status: 'running', finished: false })));
-    const failure = extralt.extract.runs.wait('run_1', { timeout: 0 });
+    const failure = extralt.runs.wait('run_1', { timeout: 0 });
     await expect(failure).rejects.toBeInstanceOf(WaitTimeoutError);
     await expect(failure).rejects.toMatchObject({ resource: { status: 'running' } });
+  });
+
+  it('gives up waiting when its deadline cuts a poll short', async () => {
+    let requests = 0;
+    const extralt = new Extralt({
+      apiKey: 'k',
+      maxRetries: 0,
+      fetch: async (_input, init) => {
+        requests += 1;
+        if (requests === 1) return Response.json(run({ status: 'running', finished: false }));
+        // Outlasts what is left of the wait.
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+        });
+      },
+    });
+    const failure = extralt.runs.wait('run_1', { timeout: 3_000 });
+    const gaveUp = expect(failure).rejects.toMatchObject({
+      name: 'WaitTimeoutError',
+      resource: { status: 'running' },
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    await gaveUp;
   });
 
   it('returns a started job finished', async () => {
@@ -84,18 +117,14 @@ describe('resources', () => {
       },
       { logged },
     );
-    const starting = extralt.extract.runs.create({ robot_id: 'robot_1', budget: 5 });
+    const starting = extralt.runs.create({ store_id: STORE, budget: 5 });
     await vi.advanceTimersByTimeAsync(10_000);
     expect((await starting).status).toBe('completed');
-    expect(requests).toEqual([
-      'POST /v1/extract/runs',
-      'GET /v1/extract/runs/run_1',
-      'GET /v1/extract/runs/run_1',
-    ]);
+    expect(requests).toEqual(['POST /v1/runs', 'GET /v1/runs/run_1', 'GET /v1/runs/run_1']);
     expect(logged).toEqual([
-      'Waiting for Run run_1, now pending',
-      'Run run_1 is running',
-      'Run run_1 is completed',
+      'Waiting for Run run_1, pending',
+      'Run run_1, running',
+      'Run run_1, completed',
     ]);
   });
 
@@ -105,16 +134,13 @@ describe('resources', () => {
       requests += 1;
       return Response.json(run({ status: 'pending', finished: false }));
     });
-    const started = await extralt.extract.runs.create(
-      { robot_id: 'robot_1', budget: 5 },
-      { wait: false },
-    );
+    const started = await extralt.runs.create({ store_id: STORE, budget: 5 }, { wait: false });
     expect([started.status, requests]).toEqual(['pending', 1]);
   });
 
   it('gives up on a started job within its timeout', async () => {
     const extralt = client(() => Response.json(run({ status: 'running', finished: false })));
-    const failure = extralt.extract.runs.create({ robot_id: 'robot_1', budget: 5 }, { timeout: 0 });
+    const failure = extralt.runs.create({ store_id: STORE, budget: 5 }, { timeout: 0 });
     await expect(failure).rejects.toBeInstanceOf(WaitTimeoutError);
     await expect(failure).rejects.toMatchObject({ resource: { status: 'running' } });
   });
@@ -130,9 +156,9 @@ describe('resources', () => {
       finished: true,
       status_reason: 'The store blocked the crawl',
     };
-    const { extract } = client(() => Response.json(job));
+    const extralt = client(() => Response.json(job));
     const failure =
-      operationId === 'get_run' ? extract.runs.wait('job_1') : extract.imports.wait('job_1');
+      operationId === 'get_run' ? extralt.runs.wait('job_1') : extralt.imports.wait('job_1');
     await expect(failure).rejects.toBeInstanceOf(JobFailedError);
     await expect(failure).rejects.toMatchObject({
       message: expect.stringContaining('The store blocked the crawl'),
@@ -142,7 +168,7 @@ describe('resources', () => {
 
   it('returns a stopped job', async () => {
     const extralt = client(() => Response.json(run({ status: 'stopped', finished: true })));
-    expect((await extralt.extract.runs.wait('run_1')).status).toBe('stopped');
+    expect((await extralt.runs.wait('run_1')).status).toBe('stopped');
   });
 
   it('needs a budget for a run, and sends none when it is unlimited', async () => {
@@ -150,14 +176,14 @@ describe('resources', () => {
     const { runs } = client(async (request) => {
       bodies.push(await request.json());
       return Response.json(run({ status: 'completed', finished: true }));
-    }).extract;
+    });
     // @ts-expect-error a missing budget, as read from an unset configuration entry
-    await expect(runs.create({ robot_id: 'robot_1', budget: undefined })).rejects.toThrow(/budget/);
+    await expect(runs.create({ store_id: STORE, budget: undefined })).rejects.toThrow(/budget/);
     expect(bodies).toEqual([]);
 
-    await runs.create({ robot_id: 'robot_1', budget: 'unlimited' });
-    await runs.create({ robot_id: 'robot_1', budget: 5 });
-    expect(bodies).toEqual([{ robot_id: 'robot_1' }, { robot_id: 'robot_1', budget: 5 }]);
+    await runs.create({ store_id: STORE, budget: 'unlimited' });
+    await runs.create({ store_id: STORE, budget: 5 });
+    expect(bodies).toEqual([{ store_id: STORE }, { store_id: STORE, budget: 5 }]);
   });
 
   it('uploads an import with its media type', async () => {
@@ -166,9 +192,9 @@ describe('resources', () => {
       seen.push(request);
       return Response.json(example(successResponse('get_import').schema ?? {}), { status: 202 });
     });
-    await extralt.extract.imports.create(
+    await extralt.imports.create(
       new Blob(['sku\n1\n'], { type: 'text/csv' }),
-      { file_name: 'catalog.csv' },
+      { store_host: 'example-store.com', file_name: 'catalog.csv' },
       { wait: false },
     );
     expect(seen[0]?.headers.get('Content-Type')).toBe('text/csv');
@@ -181,7 +207,82 @@ describe('resources', () => {
       bodies.push(await request.json());
       return Response.json(example(successResponse('update_schedule').schema ?? {}));
     });
-    await extralt.extract.schedules.update('schedule_1', { name: 'Weekly', budget: 'unlimited' });
+    await extralt.schedules.update('schedule_1', { name: 'Weekly', budget: 'unlimited' });
     expect(bodies).toEqual([{ name: 'Weekly', budget: null }]);
+  });
+
+  it('adds a Store and waits while its crawler builds', async () => {
+    const states = [
+      store({ status: 'pending' }),
+      store({ status: 'building', status_reason: 'Reading the catalog' }),
+      store({ status: 'ready' }),
+    ];
+    const requests: string[] = [];
+    const logged: string[] = [];
+    const extralt = client(
+      (request) => {
+        requests.push(`${request.method} ${new URL(request.url).pathname}`);
+        return Response.json(states.shift());
+      },
+      { logged },
+    );
+    const adding = extralt.stores.create({ url: 'https://www.example-store.com', country: 'US' });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect((await adding).crawler.status).toBe('ready');
+    expect(requests).toEqual([
+      'POST /v1/stores',
+      `GET /v1/stores/${STORE}`,
+      `GET /v1/stores/${STORE}`,
+    ]);
+    expect(logged).toEqual([
+      `Waiting for Store ${STORE}, crawler pending`,
+      `Store ${STORE}, crawler building`,
+      `Store ${STORE}, crawler ready`,
+    ]);
+  });
+
+  it('throws with the refusal when a Store crawler build fails', async () => {
+    const refused = store({
+      status: 'failed',
+      refusal: 'not_store',
+      status_reason: 'The page does not sell products online',
+    });
+    const extralt = client(() => Response.json(refused));
+    const failure = extralt.stores.wait(STORE);
+    await expect(failure).rejects.toBeInstanceOf(JobFailedError);
+    await expect(failure).rejects.toMatchObject({
+      resource: { id: STORE, crawler: { status: 'failed', refusal: 'not_store' } },
+    });
+    const message = await failure.catch((error: Error) => error.message);
+    expect(message).toContain('not_store');
+    expect(message).toContain('The page does not sell products online');
+  });
+
+  it.each(['ready', 'none'])(
+    'returns a Store whose crawler is %s without polling',
+    async (status) => {
+      let requests = 0;
+      const extralt = client(() => {
+        requests += 1;
+        return Response.json(store({ status }));
+      });
+      const added = await extralt.stores.create({
+        url: 'https://www.example-store.com',
+        country: 'US',
+      });
+      expect([added.crawler.status, requests]).toEqual([status, 1]);
+    },
+  );
+
+  it('gives up waiting for a Store with its crawler still building', async () => {
+    const extralt = client(() => Response.json(store({ status: 'building' })));
+    const failure = extralt.stores.wait(STORE, { timeout: 0 });
+    await expect(failure).rejects.toBeInstanceOf(WaitTimeoutError);
+    await expect(failure).rejects.toMatchObject({ resource: { crawler: { status: 'building' } } });
+  });
+
+  it('returns the PDP count as a number', async () => {
+    const extralt = client(() => Response.json({ count: 42 }));
+    expect(await extralt.pdps.count({ store_id: STORE, latest: true })).toBe(42);
   });
 });

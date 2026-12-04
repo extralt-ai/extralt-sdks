@@ -2,25 +2,25 @@ import type { HTTP } from './http.js';
 import type { OperationId, RequestOptions, SuccessBody } from './types.js';
 
 /**
- * Iterates every item of a cursor-paginated list across pages: `for await (const item of list)`.
+ * Iterates every element of a cursor-paginated list across pages: `for await (const x of list)`.
  * Use `pages()` for whole pages or `firstPage()` for a single request.
  */
-export class Paginator<K extends OperationId, Item> implements AsyncIterable<Item> {
+export class Paginator<K extends OperationId, T> implements AsyncIterable<T> {
   readonly #http: HTTP;
   readonly #operationId: K;
   readonly #options: RequestOptions<K>;
-  readonly #items: (page: SuccessBody<K>) => Item[];
+  readonly #elements: (page: SuccessBody<K>) => T[];
 
   constructor(
     http: HTTP,
     operationId: K,
     options: RequestOptions<K>,
-    items: (page: SuccessBody<K>) => Item[],
+    elements: (page: SuccessBody<K>) => T[],
   ) {
     this.#http = http;
     this.#operationId = operationId;
     this.#options = options;
-    this.#items = items;
+    this.#elements = elements;
   }
 
   firstPage(): Promise<SuccessBody<K>> {
@@ -41,7 +41,7 @@ export class Paginator<K extends OperationId, Item> implements AsyncIterable<Ite
     }
   }
 
-  async *[Symbol.asyncIterator](): AsyncGenerator<Item, void, undefined> {
-    for await (const page of this.pages()) yield* this.#items(page);
+  async *[Symbol.asyncIterator](): AsyncGenerator<T, void, undefined> {
+    for await (const page of this.pages()) yield* this.#elements(page);
   }
 }

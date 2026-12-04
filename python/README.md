@@ -22,15 +22,17 @@ from extralt import Extralt
 
 client = Extralt()  # reads EXTRALT_API_KEY
 
-robot = client.extract.robots.create(url="https://www.example.com", country="US")
-run = client.extract.runs.create(robot_id=robot.id, budget=100)
+store = client.stores.create(url="https://www.example-store.com", country="US")
+run = client.runs.create(store_id=store.id, budget=100)
 
-for capture in client.extract.captures.list(run_id=run.id):
-    print(capture.title, capture.url)
+for pdp in client.pdps.list(run_id=run.id):
+    print(pdp.title, pdp.url)
 ```
 
-Each call returns once its work is done: the Robot is built and the Run has finished before the
-next line runs.
+Each call returns once its work is done: the Store's crawler is built and the Run has finished
+before the next line runs. A Store is a store's website in one country, named `{host}-{COUNTRY}`
+such as `example-store.com-US`. A Run reads its products, and each PDP is one read of a product
+detail page: its content, SKUs and offers.
 
 The asynchronous client has the same methods:
 
@@ -38,9 +40,9 @@ The asynchronous client has the same methods:
 from extralt import AsyncExtralt
 
 async with AsyncExtralt() as client:
-    run = await client.extract.runs.get(run_id)
-    async for capture in client.extract.captures.list(run_id=run.id):
-        print(capture.title)
+    run = await client.runs.get(run_id)
+    async for pdp in client.pdps.list(run_id=run.id):
+        print(pdp.title)
 ```
 
 ## Configuration
@@ -64,35 +66,50 @@ response. You can also configure the `extralt` logger yourself. API keys are nev
 `list()` returns a paginator. Iterating it fetches pages as needed:
 
 ```python
-for run in client.extract.runs.list():
+for store in client.stores.list():
     ...
 
-page = client.extract.runs.list(limit=50).first_page()
+page = client.runs.list(limit=50).first_page()
 print(len(page.data), page.next_cursor)
 
-for page in client.extract.runs.list().pages():
-    ...
+for page in client.pdps.list(store_id=store.id, latest=True).pages():
+    ...  # each Listing's latest PDP: the page as it is now
 ```
 
 ## Jobs
 
-Building a Robot, a Run, an Import and an Enrichment each take minutes. The call that starts one
+Building a Store's crawler, a Run and an Import each take minutes. The call that starts one
 polls with backoff and returns it finished, within one hour or the `timeout` you pass.
 
-- A job that ends as `failed` raises `JobFailedError`, with the job in `.resource`. A job that
-  was stopped is returned.
-- A Robot whose build refuses its store, for example a page that doesn't sell online, ends as
-  `failed` with the kind of refusal in `refusal` and the reason in `status_reason`.
+- A Store's job is its crawler's build: the call waits while `crawler.status` is `pending` or
+  `building`. A build that refuses the store, for example a page that doesn't sell online, ends
+  as `failed` with the kind of refusal in `crawler.refusal` and the reason in
+  `crawler.status_reason`. A Store whose crawler is `none`, with no build under way, is returned
+  as it is.
+- A job that ends as `failed` raises `JobFailedError`, with the Store, Run or Import in
+  `.resource`. A Run that was stopped is returned.
 - When the time runs out, `WaitTimeoutError` carries the job in `.resource`. The job keeps
   running on Extralt, and `wait()` with its id resumes waiting.
-- A Run needs a `budget`: the most Captures to produce, or `"unlimited"` to crawl until the store
-  is done or credits run out.
+- A Run needs a `budget`: the most PDPs to publish, or `"unlimited"` to crawl until the store is
+  done or credits run out. Its `scope` narrows which of the Store's products it reads; it reads
+  the whole store when left out.
 
 ```python
 from extralt import JobFailedError, WaitTimeoutError
 
 try:
-    run = client.extract.runs.create(robot_id=robot.id, budget=100, timeout=600)
+    store = client.stores.create(url="https://www.example-store.com", country="US")
+except JobFailedError as error:
+    crawler = error.resource.crawler
+    print(crawler.refusal, crawler.status_reason)  # not_store, and why
+
+try:
+    run = client.runs.create(
+        store_id=store.id,
+        budget=100,
+        scope={"pages": ["https://www.example-store.com/collections/running"]},
+        timeout=600,
+    )
 except JobFailedError as error:
     print(error.resource.status_reason)
 except WaitTimeoutError as error:
@@ -103,8 +120,8 @@ To start a job without waiting for it, for example from a web request, pass `wai
 wait for it elsewhere with its id:
 
 ```python
-started = client.extract.runs.create(robot_id=robot.id, budget=100, wait=False)
-finished = client.extract.runs.wait(started.id)
+started = client.runs.create(store_id=store.id, budget=100, wait=False)
+finished = client.runs.wait(started.id)
 ```
 
 ## Files
@@ -113,67 +130,59 @@ An export is a stream: write it to a file, or read it in chunks with `iter_bytes
 is streamed from disk.
 
 ```python
-with client.extract.captures.export(run_id=run.id, format="parquet") as export:
-    export.write_to("captures.parquet")
+with client.pdps.export(run_id=run.id, format="parquet") as export:
+    export.write_to("pdps.parquet")
 
-imported = client.extract.imports.create("catalog.csv", country="US")
+imported = client.imports.create("catalog.csv", store_host="www.example-store.com", country="US")
 ```
+
+An Import reads every record into the Store of `store_host` and `country`, and adds that Store
+when the organization has none. Its crawler stays `none` until `stores.create()` builds it.
 
 ## Explore
 
-Explore reads the observed market: Stores, Products, Variants, Listings and Offers.
+Explore reads the observed market across Stores: Changes, Analyses, Variants and their offers,
+markets and coverage.
 
 ```python
 import datetime as dt
 
-for change in client.explore.changes.list(window="1w", event="price_changed"):
+for change in client.changes.list(window="1w", event="price_changed"):
     print(change.title, change.before_price, change.after_price)
 
-variant = client.explore.variants.get(variant_id)
-for offer in client.explore.variants.offers(variant_id):
+variant = client.variants.get(variant_id)
+for offer in client.variants.offers(variant_id).data:
     print(offer.store_host, offer.price)
 
+cheapest = client.markets.list(
+    country="US", store_id=store.id, sort="lowest_price_asc", limit=10
+).first_page()
+for market in cheapest.data:
+    print(market.title, market.lowest_price, market.store_count)
+
 week_ago = dt.datetime.now(dt.UTC) - dt.timedelta(days=7)
-movements = client.explore.analyses.price_movements(from_=week_ago, country="US", currency="USD")
-analysis = movements.first_page()  # summary, coverage and freshness of the whole scope
-for row in movements:  # every evidence row, across pages
+movements = client.analyses.price_movements(from_=week_ago, country="US", currency="USD")
+print(movements.summary)  # summary, coverage and freshness describe the whole scope
+for row in movements.data:  # up to `limit` evidence rows
     print(row.title, row.old_price, row.new_price)
+
+coverage = client.coverage.get()
+print(coverage.totals.listings, [bucket.label for bucket in coverage.stores])
 ```
 
 Times are timezone-aware `datetime`s or RFC 3339 strings. `from` is spelled `from_`, since it is
 a Python keyword. Prices, price differences and percentages are `decimal.Decimal`, so they compare
-and add as numbers; a Capture's price stays the store's own text.
-
-## SQL queries
-
-Run your own read-only SQL over the organization's Captures, Items and Explore tables.
-
-```python
-model = client.query.model(entities=["current_offers"])  # tables, columns and rules
-print([column.name for column in model.entities[0].columns])
-
-result = client.query.run(
-    "SELECT currency, count() AS offers FROM extralt.current_offers GROUP BY currency"
-)
-for row in result.rows:
-    print(row)  # {"currency": "USD", "offers": "1250"}
-
-with client.query.export("SELECT * FROM extralt.current_offers", format="parquet") as export:
-    export.write_to("offers.parquet")
-```
-
-`run()` returns the rows that fit in one response and sets `truncated` when some were left out;
-`export()` streams every row. 64-bit integers and decimals arrive as strings.
+and add as numbers.
 
 ## Webhooks
 
 A webhook endpoint receives the organization's events, such as a finished Run, whether the work
-was started from the API, the dashboard or a schedule. Register one and keep its secret:
+was started from the API, the dashboard or a Schedule. Register one and keep its secret:
 
 ```python
 endpoint = client.webhooks.create(
     url="https://hooks.example.com/extralt",
-    event_types=["run.completed", "run.failed"],  # leave out for every event type
+    event_types=["store.failed", "run.completed", "run.changes"],  # leave out for every type
 )
 secret = endpoint.secret  # the API returns it only here
 client.webhooks.test(endpoint.id)  # sends a webhook.test event
@@ -186,7 +195,7 @@ in FastAPI.
 
 ```python
 from extralt import WebhookVerificationError, verify_webhook
-from extralt.webhooks import RunWebhookEvent
+from extralt.webhooks import RunWebhookEvent, StoreWebhookEvent
 
 
 def handle(body: bytes, headers: dict[str, str]) -> int:
@@ -195,13 +204,18 @@ def handle(body: bytes, headers: dict[str, str]) -> int:
     except WebhookVerificationError:
         return 400
     if isinstance(event, RunWebhookEvent) and event.type == "run.completed":
-        print(event.data.id, event.data.status)  # event.data is the Run
+        print(event.data.id, event.data.pdps)  # event.data is the Run
+    elif isinstance(event, StoreWebhookEvent) and event.type == "store.failed":
+        print(event.data.id, event.data.crawler.refusal)  # event.data is the Store
     return 200
 ```
 
-Answer with a 2xx status within 10 seconds; anything else is retried for about a day and a half.
-Events arrive at least once and in no guaranteed order, so deduplicate on `event.id`. `enrichment.changes` summarizes what an Enrichment found in
-`event.data.changes`. Event types this SDK version does not know yet arrive as
+`StoreWebhookEvent` carries `store.ready` and `store.failed`, `RunWebhookEvent` the Run's final
+status and `ImportWebhookEvent` the Import's. `run.changes` and `import.changes` come right after
+that final status when the analytics found Changes: read them with `changes.list()`, for example
+with the Run's `store_id`. Answer with a 2xx status within 10 seconds; anything else but a 410 is
+retried with the same body until the retries run out, and a 410 deletes the endpoint. Events
+arrive at least once and in no guaranteed order, so deduplicate on `event.id`. Event types this SDK version does not know yet arrive as
 `UnknownWebhookEvent`.
 
 ## Errors and retries
