@@ -1,6 +1,6 @@
 [project]
 name = "extralt"
-version = "0.5.0"
+version = "0.6.0"
 description = "Python client for the Extralt API"
 readme = "README.md"
 license = "MIT"
