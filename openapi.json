@@ -7425,6 +7425,7 @@
             "type": "string"
           },
           "url": {
+            "description": "The URL events are POSTed to. A read-only key reads only its origin,\nfollowed by `/\u2026`, since a URL can be all that protects an endpoint.",
             "examples": [
               "https://hooks.example.com/extralt"
             ],
@@ -7673,7 +7674,7 @@
   "info": {
     "description": "Stable v1 API for product data extraction and ecommerce intelligence. Authentication is required for every API endpoint using an organization-bound Bearer API key. Mutating create/restart operations require an Idempotency-Key header.\n\nCompatible agents can use the same customer-facing capabilities through [Extralt MCP](https://extralt.com/docs/guides/using-mcp). MCP authenticates with the same API keys and publishes tool schemas separately from this REST contract.\n\n[Back to extralt.com](https://extralt.com)",
     "title": "Extralt API",
-    "version": "2.1.0"
+    "version": "2.1.3"
   },
   "openapi": "3.1.0",
   "paths": {

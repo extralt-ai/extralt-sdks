@@ -4257,7 +4257,11 @@ export interface components {
             event_types?: string[] | null;
             /** @example pn74h2q9x8c3v1m6z5t0r7wbk2f8djsa */
             id: string;
-            /** @example https://hooks.example.com/extralt */
+            /**
+             * @description The URL events are POSTed to. A read-only key reads only its origin,
+             *     followed by `/…`, since a URL can be all that protects an endpoint.
+             * @example https://hooks.example.com/extralt
+             */
             url: string;
         };
         WebhookCreateParams: {

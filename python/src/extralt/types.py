@@ -1340,6 +1340,10 @@ class Webhook(BaseModel):
     """
     id: Annotated[str, Field(examples=["pn74h2q9x8c3v1m6z5t0r7wbk2f8djsa"])]
     url: Annotated[str, Field(examples=["https://hooks.example.com/extralt"])]
+    """
+    The URL events are POSTed to. A read-only key reads only its origin,
+    followed by `/…`, since a URL can be all that protects an endpoint.
+    """
 
 
 WebhookEventType = TypeAliasType(
