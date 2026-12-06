@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.0](https://github.com/extralt-ai/extralt-sdks/compare/typescript-v0.6.0...typescript-v0.7.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* the 2.3.0 contract: Products, Variants and grouped Changes ([#43](https://github.com/extralt-ai/extralt-sdks/issues/43))
+
+### Features
+
+* the 2.3.0 contract: Products, Variants and grouped Changes ([#43](https://github.com/extralt-ai/extralt-sdks/issues/43)) ([fb17e91](https://github.com/extralt-ai/extralt-sdks/commit/fb17e910481235f7d51108bcdbb32633047dd60b))
+
 ## [0.6.0](https://github.com/extralt-ai/extralt-sdks/compare/typescript-v0.5.1...typescript-v0.6.0) (2026-12-05)
 
 
