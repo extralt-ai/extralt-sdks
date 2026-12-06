@@ -87,7 +87,7 @@ def test_does_not_retry_an_operation_that_is_not_idempotent() -> None:
         return error(503, "upstream_unavailable")
 
     with pytest.raises(InternalServerError):
-        client(handler)._http.request("update_schedule", path_params={"id": "s"}, json={})
+        client(handler)._http.request("update_schedule", path_params={"schedule_id": "s"}, json={})
     assert calls == 1
 
 
@@ -110,7 +110,7 @@ def test_maps_the_error_envelope() -> None:
         return error(404, "not_found")
 
     with pytest.raises(NotFoundError) as raised:
-        client(handler)._http.request("get_run", path_params={"id": "run/1"})
+        client(handler)._http.request("get_run", path_params={"run_id": "run/1"})
     assert raised.value.status_code == 404
     assert raised.value.message == "not_found happened"
     assert raised.value.request_id == "req_1"
@@ -124,7 +124,7 @@ def test_path_parameters_are_escaped() -> None:
         urls.append(str(request.url))
         return httpx.Response(200, json={})
 
-    client(handler)._http.request("get_run", path_params={"id": "a/b c"})
+    client(handler)._http.request("get_run", path_params={"run_id": "a/b c"})
     assert urls == ["https://api.extralt.com/v1/runs/a%2Fb%20c"]
 
 
@@ -137,7 +137,7 @@ def test_retries_connection_failures_then_raises_connection_error() -> None:
         raise httpx.ConnectError("refused", request=request)
 
     with pytest.raises(APIConnectionError):
-        client(handler)._http.request("update_schedule", path_params={"id": "s"}, json={})
+        client(handler)._http.request("update_schedule", path_params={"schedule_id": "s"}, json={})
     assert calls == 3, "a request that never connected is safe to resend for any operation"
 
 

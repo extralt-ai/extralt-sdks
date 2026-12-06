@@ -57,7 +57,7 @@ class StoreWebhookEvent(_Event):
 
 class RunWebhookEvent(_Event):
     """`run.changes` comes right after the Run's final status when its analytics found Changes;
-    read them with `changes.list`."""
+    read them with `changes.list(run_id=event.data.id)`."""
 
     type: Literal["run.completed", "run.stopped", "run.failed", "run.changes"]
     data: Run
@@ -65,7 +65,7 @@ class RunWebhookEvent(_Event):
 
 class ImportWebhookEvent(_Event):
     """`import.changes` comes right after the Import's final status when its analytics found
-    Changes; read them with `changes.list`."""
+    Changes; read them with `changes.list(import_id=event.data.id)`."""
 
     type: Literal["import.completed", "import.failed", "import.changes"]
     data: Import

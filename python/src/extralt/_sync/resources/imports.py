@@ -67,14 +67,16 @@ class Imports(Resource):
         )
 
     @operation("get_import")
-    def get(self, id: str, *, timeout: float | None = None) -> Import:
-        return self._call("get_import", Import, path_params={"id": id}, timeout=timeout)
+    def get(self, import_id: str, *, timeout: float | None = None) -> Import:
+        return self._call(
+            "get_import", Import, path_params={"import_id": import_id}, timeout=timeout
+        )
 
     def wait(
-        self, id: str, *, timeout: float | None = None, poll_interval: float | None = None
+        self, import_id: str, *, timeout: float | None = None, poll_interval: float | None = None
     ) -> Import:
         """Waits until the Import is completed. Raises `JobFailedError` if it failed."""
-        return self._wait(IMPORT, id, timeout=timeout, poll_interval=poll_interval)
+        return self._wait(IMPORT, import_id, timeout=timeout, poll_interval=poll_interval)
 
 
 def _read_chunks(path: Path) -> Iterator[bytes]:

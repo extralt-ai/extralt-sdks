@@ -9,7 +9,9 @@ import type {
 
 /**
  * Packaged Analyses. Each returns its summary, coverage and freshness for the whole scope, and at
- * most `limit` evidence rows in `data`.
+ * most `limit` groups of evidence rows in `data`. A group is the rows that differ only in their
+ * options, such as a Product's Variants with the same result: its `count` rows, `options_shared`
+ * and `options_varying`, and the first 1,000 rows as `members`.
  */
 export class Analyses extends Resource {
   /** Each current Variant's price at the reference Store against its competitors. */

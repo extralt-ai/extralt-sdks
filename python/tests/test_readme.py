@@ -18,7 +18,7 @@ from . import spec
 
 README = Path(__file__).resolve().parents[1] / "README.md"
 # Values a reader brings from their own context.
-CONTEXT = {"run_id": "run_1", "variant_id": "9007199254740993"}
+CONTEXT = {"run_id": "run_1", "product_id": "233680273479376896", "variant_id": "9007199254740993"}
 
 
 def snippets() -> list[str]:

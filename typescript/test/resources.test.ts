@@ -54,6 +54,45 @@ describe('resources', () => {
     expect(cursors).toEqual([null, '2']);
   });
 
+  it("pages through grouped Changes keeping the first page's range", async () => {
+    const queries: Record<string, string>[] = [];
+    const group = example(successResponse('list_changes').schema ?? {}).data[0];
+    const extralt = client((request) => {
+      const { searchParams } = new URL(request.url);
+      queries.push(Object.fromEntries(searchParams));
+      const last = searchParams.has('cursor');
+      return Response.json({
+        ...example(successResponse('list_changes').schema ?? {}),
+        data: [{ ...group, observation_id: last ? '2' : '1' }],
+        next_cursor: last ? null : '2',
+      });
+    });
+    const range = { from: '2026-01-01T00:00:00Z', to: '2026-01-31T00:00:00Z' };
+    const observations: string[] = [];
+    for await (const group of extralt.changes.list({ ...range, event: 'price_changed' })) {
+      observations.push(group.observation_id);
+    }
+    expect(observations).toEqual(['1', '2']);
+    expect(queries).toEqual([
+      { ...range, event: 'price_changed' },
+      { ...range, event: 'price_changed', cursor: '2' },
+    ]);
+  });
+
+  it("reads a Run's Changes with no range", async () => {
+    const queries: Record<string, string>[] = [];
+    const extralt = client((request) => {
+      queries.push(Object.fromEntries(new URL(request.url).searchParams));
+      return Response.json({
+        ...example(successResponse('list_changes').schema ?? {}),
+        next_cursor: null,
+      });
+    });
+    const page = await extralt.changes.list({ run_id: 'run_1' }).firstPage();
+    expect(queries).toEqual([{ run_id: 'run_1' }]);
+    expect(page.data[0]?.members[0]?.id).toBeTruthy();
+  });
+
   it('waits until a run is finished, backing off between polls', async () => {
     const states = [
       run({ status: 'running', finished: false }),

@@ -61,14 +61,22 @@ const CALLS: Record<string, Call> = {
   get_facets: (c) => c.facets.get({ country: 'US', condition: 'new', limit: 20 }),
   get_activity: (c) => c.activity.get({ from: START, bucket: 'day' }),
   list_activity_events: (c) =>
-    c.activity.events({ from: START, to: LATER, kind: 'price_decrease', limit: 5 }),
+    c.activity
+      .events({ from: START, to: LATER, kind: 'price_decrease', limit: 5, cursor: 'c' })
+      .firstPage(),
   search_entities: (c) => c.entities.search({ kind: 'listing', search: 'shoe' }),
   list_changes: (c) =>
     c.changes
-      .list({ window: '1d', to: START, event: 'price_changed', condition: 'unknown', limit: 50 })
+      .list({ from: START, to: LATER, event: 'price_changed', condition: 'unknown', limit: 50 })
       .firstPage(),
-  list_market_variants: (c) =>
-    c.markets.list({ country: 'US', sort: 'lowest_price_asc', limit: 25 }).firstPage(),
+  list_products: (c) =>
+    c.products
+      .list({ country: 'US', brand: 'Northwind', sort: 'lowest_price_asc', limit: 25 })
+      .firstPage(),
+  list_variants: (c) =>
+    c.variants
+      .list({ product_id: '233680273479376896', sort: 'median_price_desc', limit: 25 })
+      .firstPage(),
   get_variant: (c) => c.variants.get('9007199254740993'),
   list_variant_offers: (c) => c.variants.offers('1', { limit: 25 }),
   list_variant_history: (c) =>

@@ -42,12 +42,12 @@ export class Imports extends Resource {
     );
   }
 
-  get(id: string, options: CallOptions = {}): Promise<Import> {
-    return this.http.request('get_import', { path: { id }, ...options });
+  get(importId: string, options: CallOptions = {}): Promise<Import> {
+    return this.http.request('get_import', { path: { import_id: importId }, ...options });
   }
 
   /** Waits until the Import is completed. Throws `JobFailedError` if it failed. */
-  wait(id: string, options: WaitOptions = {}): Promise<Import> {
-    return this.waitForJob(this.#job, id, options);
+  wait(importId: string, options: WaitOptions = {}): Promise<Import> {
+    return this.waitForJob(this.#job, importId, options);
   }
 }

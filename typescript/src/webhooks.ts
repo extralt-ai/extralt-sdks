@@ -17,7 +17,7 @@ export interface StoreWebhookEvent extends StoreEvent {
 
 /**
  * A Run reached its final status. `run.changes` follows that status when the Run's analytics
- * found Changes: read them with `changes.list()`.
+ * found Changes: read them with `changes.list({ run_id: event.data.id })`.
  */
 export interface RunWebhookEvent extends RunEvent {
   type: 'run.completed' | 'run.stopped' | 'run.failed' | 'run.changes';
@@ -25,7 +25,7 @@ export interface RunWebhookEvent extends RunEvent {
 
 /**
  * An Import reached its final status. `import.changes` follows that status when the Import's
- * analytics found Changes: read them with `changes.list()`.
+ * analytics found Changes: read them with `changes.list({ import_id: event.data.id })`.
  */
 export interface ImportWebhookEvent extends ImportEvent {
   type: 'import.completed' | 'import.failed' | 'import.changes';

@@ -15,7 +15,7 @@ from .resources.explore import (
     AsyncCoverage,
     AsyncEntities,
     AsyncFacets,
-    AsyncMarkets,
+    AsyncProducts,
     AsyncVariants,
 )
 from .resources.imports import AsyncImports
@@ -64,7 +64,7 @@ class AsyncExtralt:
         self.coverage = AsyncCoverage(self._http)
         self.entities = AsyncEntities(self._http)
         self.facets = AsyncFacets(self._http)
-        self.markets = AsyncMarkets(self._http)
+        self.products = AsyncProducts(self._http)
         self.variants = AsyncVariants(self._http)
 
     async def aclose(self) -> None:

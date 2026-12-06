@@ -6,6 +6,7 @@ import json
 from functools import cache
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 import httpx
 import jsonschema
@@ -48,7 +49,11 @@ def assert_request_matches(operation_id: str, request: httpx.Request) -> None:
     actual = request.url.path.split("/")
     assert len(segments) == len(actual), f"{operation_id}: {request.url.path}"
     for expected, value in zip(segments, actual, strict=True):
-        assert expected.startswith("{") or expected == value, f"{operation_id}: {request.url.path}"
+        if expected.startswith("{"):
+            filled = value and not unquote(value).startswith("{")
+            assert filled, f"{operation_id} leaves {expected} out of {request.url.path}"
+        else:
+            assert expected == value, f"{operation_id}: {request.url.path}"
 
     parameters = operation.get("parameters", [])
     query = {p["name"]: p for p in parameters if p["in"] == "query"}

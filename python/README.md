@@ -141,34 +141,48 @@ when the organization has none. Its crawler stays `none` until `stores.create()`
 
 ## Explore
 
-Explore reads the observed market across Stores: Changes, Analyses, Variants and their offers,
-markets and coverage.
+Explore reads the observed market across Stores: Products and their Variants, offers, Changes,
+Analyses and coverage.
 
 ```python
 import datetime as dt
 
-for change in client.changes.list(window="1w", event="price_changed"):
-    print(change.title, change.before_price, change.after_price)
+cheapest = client.products.list(
+    country="US", store_id=store.id, sort="lowest_price_asc", limit=10
+).first_page()
+print(cheapest.count, cheapest.variant_count)  # Products and Variants in the whole scope
+for product in cheapest.data:  # one row per Product, country and currency
+    print(product.title, product.lowest_price, product.variant_count, product.store_count)
+
+for market in client.variants.list(product_id=product_id, country="US"):
+    print(market.options, market.lowest_price, market.store_count)
 
 variant = client.variants.get(variant_id)
 for offer in client.variants.offers(variant_id).data:
     print(offer.store_host, offer.price)
 
-cheapest = client.markets.list(
-    country="US", store_id=store.id, sort="lowest_price_asc", limit=10
-).first_page()
-for market in cheapest.data:
-    print(market.title, market.lowest_price, market.store_count)
-
 week_ago = dt.datetime.now(dt.UTC) - dt.timedelta(days=7)
+for group in client.changes.list(from_=week_ago, event="price_changed"):
+    print(group.title, group.count, group.options_shared)  # the Changes of one observation
+    for change in group.members:  # the first 1,000
+        print(change.options, change.before_price, change.after_price)
+
 movements = client.analyses.price_movements(from_=week_ago, country="US", currency="USD")
 print(movements.summary)  # summary, coverage and freshness describe the whole scope
-for row in movements.data:  # up to `limit` evidence rows
-    print(row.title, row.old_price, row.new_price)
+for group in movements.data:  # up to `limit` groups of evidence rows
+    row = group.members[0]
+    print(row.title, group.count, row.old_price, row.new_price)
 
 coverage = client.coverage.get()
-print(coverage.totals.listings, [bucket.label for bucket in coverage.stores])
+print(coverage.totals.products, [bucket.label for bucket in coverage.stores])
 ```
+
+Changes and the Analyses' evidence come in groups: the rows that differ only in their options,
+such as a page's price moving for several sizes. A group has its `count` rows, the options they
+all share in `options_shared` and those that vary in `options_varying`, and its first 1,000 rows as
+`members`; `limit` counts groups. `changes.list()` reads at most 30 days from `from_` to `to`
+(now), or one Run's or Import's Changes with `run_id` or `import_id`. A paginator keeps the first
+page's range on later pages.
 
 Times are timezone-aware `datetime`s or RFC 3339 strings. `from` is spelled `from_`, since it is
 a Python keyword. Prices, price differences and percentages are `decimal.Decimal`, so they compare
@@ -212,10 +226,11 @@ def handle(body: bytes, headers: dict[str, str]) -> int:
 
 `StoreWebhookEvent` carries `store.ready` and `store.failed`, `RunWebhookEvent` the Run's final
 status and `ImportWebhookEvent` the Import's. `run.changes` and `import.changes` come right after
-that final status when the analytics found Changes: read them with `changes.list()`, for example
-with the Run's `store_id`. Answer with a 2xx status within 10 seconds; anything else but a 410 is
-retried with the same body until the retries run out, and a 410 deletes the endpoint. Events
-arrive at least once and in no guaranteed order, so deduplicate on `event.id`. Event types this SDK version does not know yet arrive as
+that final status when the analytics found Changes: read them with
+`changes.list(run_id=event.data.id)` or `changes.list(import_id=event.data.id)`. Answer with a 2xx
+status within 10 seconds; anything else but a 410 is retried with the same body until the retries
+run out, and a 410 deletes the endpoint. Events arrive at least once and in no guaranteed order,
+so deduplicate on `event.id`. Event types this SDK version does not know yet arrive as
 `UnknownWebhookEvent`.
 
 ## Errors and retries

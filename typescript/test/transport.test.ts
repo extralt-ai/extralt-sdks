@@ -90,7 +90,7 @@ describe('transport', () => {
       return error(503, 'upstream_unavailable');
     });
     await expect(
-      settle(extralt.http.request('update_schedule', { path: { id: 's' }, body: {} })),
+      settle(extralt.http.request('update_schedule', { path: { schedule_id: 's' }, body: {} })),
     ).rejects.toBeInstanceOf(InternalServerError);
     expect(calls).toBe(1);
   });
@@ -116,7 +116,7 @@ describe('transport', () => {
       urls.push(request.url);
       return error(404, 'not_found');
     });
-    const failure = settle(extralt.http.request('get_run', { path: { id: 'a/b c' } }));
+    const failure = settle(extralt.http.request('get_run', { path: { run_id: 'a/b c' } }));
     await expect(failure).rejects.toBeInstanceOf(NotFoundError);
     await expect(failure).rejects.toMatchObject({
       message: '404 not_found: not_found happened (request req_1)',

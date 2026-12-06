@@ -40,17 +40,24 @@ class AsyncWebhooks(AsyncResource):
         return await self._call("list_webhooks", WebhookList, timeout=timeout)
 
     @operation("get_webhook")
-    async def get(self, id: str, *, timeout: float | None = None) -> Webhook:
-        return await self._call("get_webhook", Webhook, path_params={"id": id}, timeout=timeout)
+    async def get(self, webhook_id: str, *, timeout: float | None = None) -> Webhook:
+        return await self._call(
+            "get_webhook", Webhook, path_params={"webhook_id": webhook_id}, timeout=timeout
+        )
 
     @operation("delete_webhook")
-    async def delete(self, id: str, *, timeout: float | None = None) -> None:
+    async def delete(self, webhook_id: str, *, timeout: float | None = None) -> None:
         """Deletes the endpoint and its delivery history."""
-        await self._http.request("delete_webhook", path_params={"id": id}, timeout=timeout)
+        await self._http.request(
+            "delete_webhook", path_params={"webhook_id": webhook_id}, timeout=timeout
+        )
 
     @operation("test_webhook")
-    async def test(self, id: str, *, timeout: float | None = None) -> WebhookTestResult:
+    async def test(self, webhook_id: str, *, timeout: float | None = None) -> WebhookTestResult:
         """Sends a `webhook.test` event to the endpoint once, without retries."""
         return await self._call(
-            "test_webhook", WebhookTestResult, path_params={"id": id}, timeout=timeout
+            "test_webhook",
+            WebhookTestResult,
+            path_params={"webhook_id": webhook_id},
+            timeout=timeout,
         )

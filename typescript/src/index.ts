@@ -33,8 +33,8 @@ export type { Coverage } from './resources/coverage.js';
 export type { Entities } from './resources/entities.js';
 export type { FacetsResource } from './resources/facets.js';
 export type { ImportCreateQuery, Imports } from './resources/imports.js';
-export type { Markets } from './resources/markets.js';
 export type { Pdps } from './resources/pdps.js';
+export type { Products } from './resources/products.js';
 export type { RunCreateParams, Runs } from './resources/runs.js';
 export type {
   ScheduleCreateParams,
