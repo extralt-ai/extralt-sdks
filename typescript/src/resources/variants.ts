@@ -5,11 +5,24 @@ import type {
   OfferPage,
   Variant,
   VariantHistoryPoint,
+  VariantMarket,
   VariantPriceSeries,
 } from '../generated/openapi.js';
 
-/** One Variant with its evidence, current offers, history and price series. */
+/** Current Variants, and one Variant with its evidence, offers, history and price series. */
 export class Variants extends Resource {
+  /**
+   * Current Variants, one row per country and currency, with their prices, availability and Store
+   * coverage. Pass `product_id` for one Product's Variants, or `country` with at least one of
+   * `category_id`, `brand` and `store_id`.
+   */
+  list(
+    query: QueryParams<'list_variants'> = {},
+    options: CallOptions = {},
+  ): Paginator<'list_variants', VariantMarket> {
+    return new Paginator(this.http, 'list_variants', { query, ...options }, (page) => page.data);
+  }
+
   /** One Variant with its identity, lifecycle, field evidence and review signals. */
   get(variantId: string, options: CallOptions = {}): Promise<Variant> {
     return this.http.request('get_variant', { path: { variant_id: variantId }, ...options });

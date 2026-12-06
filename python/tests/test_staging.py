@@ -60,6 +60,8 @@ def test_reads_runs_and_their_pdps(client: Extralt) -> None:
     if not with_pdps:
         pytest.skip("the staging organization has no finished Run with PDPs")
     run = min(with_pdps, key=lambda run: run.pdps)
+    changes = client.changes.list(run_id=run.id, summary_only=True).first_page()
+    assert changes.change_count >= 0
 
     count = client.pdps.count(run_id=run.id)
     page = client.pdps.list(run_id=run.id, limit=10).first_page()
@@ -83,10 +85,13 @@ def test_reads_explore(client: Extralt) -> None:
     assert client.coverage.get().totals is not None
     activity = client.activity.get(from_=week_ago, bucket="day")
     assert len(activity.buckets) >= 7
-    client.activity.events(from_=week_ago, kind="price_decrease", limit=3)
-    changes = client.changes.list(window="1w", to=now, summary_only=True).first_page()
+    events = client.activity.events(from_=week_ago, kind="price_decrease", limit=3).first_page()
+    assert len(events.data) <= 3
+    changes = client.changes.list(from_=week_ago, to=now, summary_only=True).first_page()
     assert changes.data == []
     assert changes.next_cursor is None
+    assert changes.count >= 0
+    assert changes.change_count >= 0
 
     stores = [store for store in client.stores.list() if store.state and store.state.currencies]
     if not stores:
@@ -120,8 +125,17 @@ def test_reads_explore(client: Extralt) -> None:
         )
         assert overlap.analysis_id == "assortment_overlap"
 
-    market = client.markets.list(country=country, condition="new", store_id=store.id, limit=1)
-    for row in market.first_page().data:
+    products = client.products.list(
+        country=country, condition="new", store_id=store.id, limit=1
+    ).first_page()
+    for product in products.data:
+        assert product.variant_count >= 1
+        variants = client.variants.list(
+            product_id=product.product_id, country=product.country, condition="new", limit=1
+        ).first_page()
+        assert all(row.product_id == product.product_id for row in variants.data)
+    rows = client.variants.list(country=country, condition="new", store_id=store.id, limit=1)
+    for row in rows.first_page().data:
         variant = client.variants.get(row.variant_id)
         assert variant.variant_id == row.variant_id
         assert variant.reviews.listing_count >= 0

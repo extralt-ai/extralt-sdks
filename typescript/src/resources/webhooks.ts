@@ -29,17 +29,17 @@ export class Webhooks extends Resource {
     return this.http.request('list_webhooks', options);
   }
 
-  get(id: string, options: CallOptions = {}): Promise<Webhook> {
-    return this.http.request('get_webhook', { path: { id }, ...options });
+  get(webhookId: string, options: CallOptions = {}): Promise<Webhook> {
+    return this.http.request('get_webhook', { path: { webhook_id: webhookId }, ...options });
   }
 
   /** Deletes the endpoint and its delivery history. */
-  async delete(id: string, options: CallOptions = {}): Promise<void> {
-    await this.http.request('delete_webhook', { path: { id }, ...options });
+  async delete(webhookId: string, options: CallOptions = {}): Promise<void> {
+    await this.http.request('delete_webhook', { path: { webhook_id: webhookId }, ...options });
   }
 
   /** Sends a `webhook.test` event to the endpoint once, without retries. */
-  test(id: string, options: CallOptions = {}): Promise<WebhookTestResult> {
-    return this.http.request('test_webhook', { path: { id }, ...options });
+  test(webhookId: string, options: CallOptions = {}): Promise<WebhookTestResult> {
+    return this.http.request('test_webhook', { path: { webhook_id: webhookId }, ...options });
   }
 }

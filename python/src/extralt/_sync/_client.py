@@ -16,7 +16,7 @@ from .resources.explore import (
     Coverage,
     Entities,
     Facets,
-    Markets,
+    Products,
     Variants,
 )
 from .resources.imports import Imports
@@ -65,7 +65,7 @@ class Extralt:
         self.coverage = Coverage(self._http)
         self.entities = Entities(self._http)
         self.facets = Facets(self._http)
-        self.markets = Markets(self._http)
+        self.products = Products(self._http)
         self.variants = Variants(self._http)
 
     def close(self) -> None:

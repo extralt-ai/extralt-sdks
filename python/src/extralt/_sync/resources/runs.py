@@ -64,13 +64,13 @@ class Runs(Resource):
         )
 
     @operation("get_run")
-    def get(self, id: str, *, timeout: float | None = None) -> Run:
-        return self._call("get_run", Run, path_params={"id": id}, timeout=timeout)
+    def get(self, run_id: str, *, timeout: float | None = None) -> Run:
+        return self._call("get_run", Run, path_params={"run_id": run_id}, timeout=timeout)
 
     @operation("restart_run")
     def restart(
         self,
-        id: str,
+        run_id: str,
         *,
         budget: int | None = None,
         wait: bool = True,
@@ -88,21 +88,21 @@ class Runs(Resource):
             "restart_run",
             wait=wait,
             timeout=timeout,
-            path_params={"id": id},
+            path_params={"run_id": run_id},
             json=json_body({"budget": budget}),
             idempotency_key=idempotency_key,
         )
 
     @operation("stop_run")
-    def stop(self, id: str, *, timeout: float | None = None) -> Run:
+    def stop(self, run_id: str, *, timeout: float | None = None) -> Run:
         """Requests cancellation. The Run may finish its current work before it is `stopped`."""
-        return self._call("stop_run", Run, path_params={"id": id}, timeout=timeout)
+        return self._call("stop_run", Run, path_params={"run_id": run_id}, timeout=timeout)
 
     def wait(
-        self, id: str, *, timeout: float | None = None, poll_interval: float | None = None
+        self, run_id: str, *, timeout: float | None = None, poll_interval: float | None = None
     ) -> Run:
         """Waits until the Run is completed or stopped. Raises `JobFailedError` if it failed."""
-        return self._wait(RUN, id, timeout=timeout, poll_interval=poll_interval)
+        return self._wait(RUN, run_id, timeout=timeout, poll_interval=poll_interval)
 
 
 class Schedules(Resource):
@@ -151,13 +151,15 @@ class Schedules(Resource):
         )
 
     @operation("get_schedule")
-    def get(self, id: str, *, timeout: float | None = None) -> Schedule:
-        return self._call("get_schedule", Schedule, path_params={"id": id}, timeout=timeout)
+    def get(self, schedule_id: str, *, timeout: float | None = None) -> Schedule:
+        return self._call(
+            "get_schedule", Schedule, path_params={"schedule_id": schedule_id}, timeout=timeout
+        )
 
     @operation("update_schedule")
     def update(
         self,
-        id: str,
+        schedule_id: str,
         *,
         store_id: str | NotGiven = NOT_GIVEN,
         cadence: Cadence | dict[str, Any] | NotGiven = NOT_GIVEN,
@@ -174,7 +176,7 @@ class Schedules(Resource):
         return self._call(
             "update_schedule",
             Schedule,
-            path_params={"id": id},
+            path_params={"schedule_id": schedule_id},
             json=update_body(
                 {
                     "store_id": store_id,
@@ -188,13 +190,19 @@ class Schedules(Resource):
         )
 
     @operation("pause_schedule")
-    def pause(self, id: str, *, timeout: float | None = None) -> Schedule:
-        return self._call("pause_schedule", Schedule, path_params={"id": id}, timeout=timeout)
+    def pause(self, schedule_id: str, *, timeout: float | None = None) -> Schedule:
+        return self._call(
+            "pause_schedule", Schedule, path_params={"schedule_id": schedule_id}, timeout=timeout
+        )
 
     @operation("resume_schedule")
-    def resume(self, id: str, *, timeout: float | None = None) -> Schedule:
-        return self._call("resume_schedule", Schedule, path_params={"id": id}, timeout=timeout)
+    def resume(self, schedule_id: str, *, timeout: float | None = None) -> Schedule:
+        return self._call(
+            "resume_schedule", Schedule, path_params={"schedule_id": schedule_id}, timeout=timeout
+        )
 
     @operation("delete_schedule")
-    def delete(self, id: str, *, timeout: float | None = None) -> None:
-        self._http.request("delete_schedule", path_params={"id": id}, timeout=timeout)
+    def delete(self, schedule_id: str, *, timeout: float | None = None) -> None:
+        self._http.request(
+            "delete_schedule", path_params={"schedule_id": schedule_id}, timeout=timeout
+        )

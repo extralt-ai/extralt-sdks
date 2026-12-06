@@ -58,7 +58,9 @@ export async function assertRequestMatches(operationId: string, request: Request
   const actual = url.pathname.split('/');
   expect(actual.length, url.pathname).toBe(expected.length);
   expected.forEach((segment, index) => {
-    if (!segment.startsWith('{')) expect(actual[index], url.pathname).toBe(segment);
+    const value = actual[index] ?? '';
+    if (!segment.startsWith('{')) expect(value, url.pathname).toBe(segment);
+    else expect(decodeURIComponent(value), `${operationId} fills ${segment}`).toMatch(/^[^{]/);
   });
 
   const parameters = entry.operation.parameters ?? [];

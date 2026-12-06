@@ -47,8 +47,8 @@ export class Runs extends Resource {
     return new Paginator(this.http, 'list_runs', { query, ...options }, (page) => page.data);
   }
 
-  get(id: string, options: CallOptions = {}): Promise<Run> {
-    return this.http.request('get_run', { path: { id }, ...options });
+  get(runId: string, options: CallOptions = {}): Promise<Run> {
+    return this.http.request('get_run', { path: { run_id: runId }, ...options });
   }
 
   /**
@@ -56,19 +56,19 @@ export class Runs extends Resource {
    * budget, and returns it finished again. Waits and throws like `create()`; pass `wait: false`
    * to return at once.
    */
-  restart(id: string, params: RunRestartParams = {}, options: JobOptions = {}): Promise<Run> {
+  restart(runId: string, params: RunRestartParams = {}, options: JobOptions = {}): Promise<Run> {
     return this.startJob(this.#job, options, (request) =>
-      this.http.request('restart_run', { path: { id }, body: params, ...request }),
+      this.http.request('restart_run', { path: { run_id: runId }, body: params, ...request }),
     );
   }
 
   /** Requests cancellation. The Run may finish its current work before it is `stopped`. */
-  stop(id: string, options: CallOptions = {}): Promise<Run> {
-    return this.http.request('stop_run', { path: { id }, ...options });
+  stop(runId: string, options: CallOptions = {}): Promise<Run> {
+    return this.http.request('stop_run', { path: { run_id: runId }, ...options });
   }
 
   /** Waits until the Run is completed or stopped. Throws `JobFailedError` if it failed. */
-  wait(id: string, options: WaitOptions = {}): Promise<Run> {
-    return this.waitForJob(this.#job, id, options);
+  wait(runId: string, options: WaitOptions = {}): Promise<Run> {
+    return this.waitForJob(this.#job, runId, options);
   }
 }

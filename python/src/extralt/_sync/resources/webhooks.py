@@ -41,17 +41,24 @@ class Webhooks(Resource):
         return self._call("list_webhooks", WebhookList, timeout=timeout)
 
     @operation("get_webhook")
-    def get(self, id: str, *, timeout: float | None = None) -> Webhook:
-        return self._call("get_webhook", Webhook, path_params={"id": id}, timeout=timeout)
+    def get(self, webhook_id: str, *, timeout: float | None = None) -> Webhook:
+        return self._call(
+            "get_webhook", Webhook, path_params={"webhook_id": webhook_id}, timeout=timeout
+        )
 
     @operation("delete_webhook")
-    def delete(self, id: str, *, timeout: float | None = None) -> None:
+    def delete(self, webhook_id: str, *, timeout: float | None = None) -> None:
         """Deletes the endpoint and its delivery history."""
-        self._http.request("delete_webhook", path_params={"id": id}, timeout=timeout)
+        self._http.request(
+            "delete_webhook", path_params={"webhook_id": webhook_id}, timeout=timeout
+        )
 
     @operation("test_webhook")
-    def test(self, id: str, *, timeout: float | None = None) -> WebhookTestResult:
+    def test(self, webhook_id: str, *, timeout: float | None = None) -> WebhookTestResult:
         """Sends a `webhook.test` event to the endpoint once, without retries."""
         return self._call(
-            "test_webhook", WebhookTestResult, path_params={"id": id}, timeout=timeout
+            "test_webhook",
+            WebhookTestResult,
+            path_params={"webhook_id": webhook_id},
+            timeout=timeout,
         )

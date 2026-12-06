@@ -63,13 +63,13 @@ class AsyncRuns(AsyncResource):
         )
 
     @operation("get_run")
-    async def get(self, id: str, *, timeout: float | None = None) -> Run:
-        return await self._call("get_run", Run, path_params={"id": id}, timeout=timeout)
+    async def get(self, run_id: str, *, timeout: float | None = None) -> Run:
+        return await self._call("get_run", Run, path_params={"run_id": run_id}, timeout=timeout)
 
     @operation("restart_run")
     async def restart(
         self,
-        id: str,
+        run_id: str,
         *,
         budget: int | None = None,
         wait: bool = True,
@@ -87,21 +87,21 @@ class AsyncRuns(AsyncResource):
             "restart_run",
             wait=wait,
             timeout=timeout,
-            path_params={"id": id},
+            path_params={"run_id": run_id},
             json=json_body({"budget": budget}),
             idempotency_key=idempotency_key,
         )
 
     @operation("stop_run")
-    async def stop(self, id: str, *, timeout: float | None = None) -> Run:
+    async def stop(self, run_id: str, *, timeout: float | None = None) -> Run:
         """Requests cancellation. The Run may finish its current work before it is `stopped`."""
-        return await self._call("stop_run", Run, path_params={"id": id}, timeout=timeout)
+        return await self._call("stop_run", Run, path_params={"run_id": run_id}, timeout=timeout)
 
     async def wait(
-        self, id: str, *, timeout: float | None = None, poll_interval: float | None = None
+        self, run_id: str, *, timeout: float | None = None, poll_interval: float | None = None
     ) -> Run:
         """Waits until the Run is completed or stopped. Raises `JobFailedError` if it failed."""
-        return await self._wait(RUN, id, timeout=timeout, poll_interval=poll_interval)
+        return await self._wait(RUN, run_id, timeout=timeout, poll_interval=poll_interval)
 
 
 class AsyncSchedules(AsyncResource):
@@ -150,13 +150,15 @@ class AsyncSchedules(AsyncResource):
         )
 
     @operation("get_schedule")
-    async def get(self, id: str, *, timeout: float | None = None) -> Schedule:
-        return await self._call("get_schedule", Schedule, path_params={"id": id}, timeout=timeout)
+    async def get(self, schedule_id: str, *, timeout: float | None = None) -> Schedule:
+        return await self._call(
+            "get_schedule", Schedule, path_params={"schedule_id": schedule_id}, timeout=timeout
+        )
 
     @operation("update_schedule")
     async def update(
         self,
-        id: str,
+        schedule_id: str,
         *,
         store_id: str | NotGiven = NOT_GIVEN,
         cadence: Cadence | dict[str, Any] | NotGiven = NOT_GIVEN,
@@ -173,7 +175,7 @@ class AsyncSchedules(AsyncResource):
         return await self._call(
             "update_schedule",
             Schedule,
-            path_params={"id": id},
+            path_params={"schedule_id": schedule_id},
             json=update_body(
                 {
                     "store_id": store_id,
@@ -187,15 +189,19 @@ class AsyncSchedules(AsyncResource):
         )
 
     @operation("pause_schedule")
-    async def pause(self, id: str, *, timeout: float | None = None) -> Schedule:
-        return await self._call("pause_schedule", Schedule, path_params={"id": id}, timeout=timeout)
+    async def pause(self, schedule_id: str, *, timeout: float | None = None) -> Schedule:
+        return await self._call(
+            "pause_schedule", Schedule, path_params={"schedule_id": schedule_id}, timeout=timeout
+        )
 
     @operation("resume_schedule")
-    async def resume(self, id: str, *, timeout: float | None = None) -> Schedule:
+    async def resume(self, schedule_id: str, *, timeout: float | None = None) -> Schedule:
         return await self._call(
-            "resume_schedule", Schedule, path_params={"id": id}, timeout=timeout
+            "resume_schedule", Schedule, path_params={"schedule_id": schedule_id}, timeout=timeout
         )
 
     @operation("delete_schedule")
-    async def delete(self, id: str, *, timeout: float | None = None) -> None:
-        await self._http.request("delete_schedule", path_params={"id": id}, timeout=timeout)
+    async def delete(self, schedule_id: str, *, timeout: float | None = None) -> None:
+        await self._http.request(
+            "delete_schedule", path_params={"schedule_id": schedule_id}, timeout=timeout
+        )

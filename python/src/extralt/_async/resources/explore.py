@@ -6,35 +6,38 @@ from ... import types
 from ..._base import Timestamp
 from ..._operation import operation
 from ...types import (
-    ActivityEventList,
+    ActivityEvent,
+    ActivityEventPage,
     ActivityInterval,
     ActivityKind,
     AssortmentOverlapAnalysis,
     AvailabilityChangesAnalysis,
-    Change,
     ChangeEntity,
     ChangeEvent,
-    ChangePage,
-    ChangeWindow,
+    ChangeGroup,
+    ChangeGroupPage,
     CountryCode,
     CoverageSummary,
     CurrencyCode,
     EntityKind,
     EntityLookup,
     HistoryInterval,
-    MarketVariant,
-    MarketVariantPage,
-    MarketVariantSort,
     ObservedSort,
     OfferCondition,
     OfferPage,
     PriceMovementsAnalysis,
     PriceMovementSort,
     PricePositionAnalysis,
+    ProductMarket,
+    ProductPage,
+    ProductSort,
     Variant,
     VariantHistoryPage,
     VariantHistoryPoint,
+    VariantMarket,
+    VariantPage,
     VariantPriceSeries,
+    VariantSort,
 )
 from .._pagination import AsyncPaginator
 from .._resource import AsyncResource
@@ -60,7 +63,7 @@ class AsyncActivity(AsyncResource):
         )
 
     @operation("list_activity_events")
-    async def events(
+    def events(
         self,
         *,
         from_: Timestamp,
@@ -68,20 +71,37 @@ class AsyncActivity(AsyncResource):
         to: Timestamp | None = None,
         store_id: str | None = None,
         limit: int | None = None,
-        timeout: float | None = None,
-    ) -> ActivityEventList:
-        """The largest or latest events of one kind in the window, at most `limit`."""
-        return await self._call(
+        cursor: str | None = None,
+    ) -> AsyncPaginator[ActivityEventPage, ActivityEvent]:
+        """The events of one kind between `from_` and `to` (now), at most 90 days: price kinds
+        largest first, the others newest first, `limit` per page.
+
+        Every page carries the window its first page read, in `from_` and `to`.
+        """
+        return AsyncPaginator(
+            self._http,
             "list_activity_events",
-            ActivityEventList,
-            params={"from": from_, "to": to, "kind": kind, "store_id": store_id, "limit": limit},
-            timeout=timeout,
+            ActivityEventPage,
+            items="data",
+            params={
+                "from": from_,
+                "to": to,
+                "kind": kind,
+                "store_id": store_id,
+                "limit": limit,
+                "cursor": cursor,
+            },
         )
 
 
 class AsyncAnalyses(AsyncResource):
     """Packaged Analyses. Each returns the Analysis: its summary, coverage and freshness describe
-    the whole scope, and `data` holds up to `limit` evidence rows."""
+    the whole scope, and `data` holds up to `limit` groups of evidence rows.
+
+    A group is the rows that differ only in their options, such as a Product's Variants with the
+    same result: its `count` rows, `options_shared` and `options_varying`, and the first 1,000
+    rows as `members`.
+    """
 
     @operation("analyze_price_position")
     async def price_position(
@@ -211,8 +231,10 @@ class AsyncChanges(AsyncResource):
     def list(
         self,
         *,
-        window: ChangeWindow,
+        from_: Timestamp | None = None,
         to: Timestamp | None = None,
+        run_id: str | None = None,
+        import_id: str | None = None,
         entity: ChangeEntity | None = None,
         event: ChangeEvent | None = None,
         exclude_added: bool | None = None,
@@ -228,22 +250,28 @@ class AsyncChanges(AsyncResource):
         summary_only: bool | None = None,
         limit: int | None = None,
         cursor: str | None = None,
-    ) -> AsyncPaginator[ChangePage, Change]:
-        """Changes observed in the `window` ending at `to` (now).
+    ) -> AsyncPaginator[ChangeGroupPage, ChangeGroup]:
+        """Changes observed between `from_` and `to` (now), at most 30 days, or in one Run or
+        Import, grouped by observation.
 
-        Every page carries the full-scope `count` and `summary`. Pass the first page's `to` to
-        later calls to keep the window fixed. `exclude_added=True` leaves out additions, to show
-        what changed on known Listings, SKUs and offers; `include_implied=True` adds the Changes
-        a Listing's or SKU's own Change stands for.
+        Pass `from_`, or `run_id` or `import_id` (not both) for that source's Changes with no
+        range needed. A group is the Changes one read or check observed on a Listing that share
+        an entity, an event and, for offers, the market: its `count` Changes, the first 1,000 as
+        `members`. `limit` counts groups. Every page carries the range its first page read, the
+        full-scope `count` of groups, `change_count` and `summary`. `exclude_added=True` leaves
+        out additions, to show what changed on known Listings, SKUs and offers;
+        `include_implied=True` adds the Changes a Listing's or SKU's own Change stands for.
         """
         return AsyncPaginator(
             self._http,
             "list_changes",
-            ChangePage,
+            ChangeGroupPage,
             items="data",
             params={
-                "window": window,
+                "from": from_,
                 "to": to,
+                "run_id": run_id,
+                "import_id": import_id,
                 "entity": entity,
                 "event": event,
                 "exclude_added": exclude_added,
@@ -321,8 +349,8 @@ class AsyncFacets(AsyncResource):
         )
 
 
-class AsyncMarkets(AsyncResource):
-    @operation("list_market_variants")
+class AsyncProducts(AsyncResource):
+    @operation("list_products")
     def list(
         self,
         *,
@@ -331,20 +359,22 @@ class AsyncMarkets(AsyncResource):
         category_id: str | None = None,
         brand: str | None = None,
         store_id: str | None = None,
-        variant_id: str | None = None,
-        sort: MarketVariantSort | None = None,
+        product_id: str | None = None,
+        sort: ProductSort | None = None,
         limit: int | None = None,
         cursor: str | None = None,
-    ) -> AsyncPaginator[MarketVariantPage, MarketVariant]:
-        """Current Variants with their prices, availability and Store coverage.
+    ) -> AsyncPaginator[ProductPage, ProductMarket]:
+        """Current Products, one row per country and currency their Variants are offered in, with
+        their Variant count, lowest and highest prices and Store count.
 
-        Pass `variant_id`, or `country` with at least one of `category_id`, `brand` and
-        `store_id`.
+        Pass `product_id`, or `country` with at least one of `category_id`, `brand` and
+        `store_id`. Every page carries the full-scope `count`, `variant_count` and
+        `unmatched_sku_count`.
         """
         return AsyncPaginator(
             self._http,
-            "list_market_variants",
-            MarketVariantPage,
+            "list_products",
+            ProductPage,
             items="data",
             params={
                 "country": country,
@@ -352,7 +382,7 @@ class AsyncMarkets(AsyncResource):
                 "category_id": category_id,
                 "brand": brand,
                 "store_id": store_id,
-                "variant_id": variant_id,
+                "product_id": product_id,
                 "sort": sort,
                 "limit": limit,
                 "cursor": cursor,
@@ -361,6 +391,44 @@ class AsyncMarkets(AsyncResource):
 
 
 class AsyncVariants(AsyncResource):
+    @operation("list_variants")
+    def list(
+        self,
+        *,
+        country: CountryCode | None = None,
+        condition: OfferCondition | None = None,
+        category_id: str | None = None,
+        brand: str | None = None,
+        store_id: str | None = None,
+        product_id: str | None = None,
+        sort: VariantSort | None = None,
+        limit: int | None = None,
+        cursor: str | None = None,
+    ) -> AsyncPaginator[VariantPage, VariantMarket]:
+        """Current Variants, one row per country and currency, with their prices, availability
+        and Store coverage.
+
+        Pass `product_id` for one Product's Variants, or `country` with at least one of
+        `category_id`, `brand` and `store_id`.
+        """
+        return AsyncPaginator(
+            self._http,
+            "list_variants",
+            VariantPage,
+            items="data",
+            params={
+                "country": country,
+                "condition": condition,
+                "category_id": category_id,
+                "brand": brand,
+                "store_id": store_id,
+                "product_id": product_id,
+                "sort": sort,
+                "limit": limit,
+                "cursor": cursor,
+            },
+        )
+
     @operation("get_variant")
     async def get(self, variant_id: str, *, timeout: float | None = None) -> Variant:
         """One Variant with its identity, lifecycle, field evidence and review signals."""

@@ -72,6 +72,49 @@ async def test_async_iteration_follows_cursors_too() -> None:
         assert [summary.id async for summary in extralt.runs.list()] == ["a", "b"]
 
 
+def test_changes_page_through_groups_keeping_the_first_pages_range() -> None:
+    sent: list[httpx.QueryParams] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request.url.params)
+        last = "cursor" in request.url.params
+        group = spec.example(spec.components()["schemas"]["ChangeGroup"])
+        return httpx.Response(
+            200,
+            json=example(
+                "list_changes",
+                data=[{**group, "observation_id": "2" if last else "1"}],
+                next_cursor=None if last else "2",
+            ),
+        )
+
+    groups = client(httpx.MockTransport(handler)).changes.list(
+        from_="2026-01-01T00:00:00Z", to="2026-01-31T00:00:00Z", event="price_changed"
+    )
+    assert [group.observation_id for group in groups] == ["1", "2"]
+    assert [dict(params) for params in sent] == [
+        {"from": "2026-01-01T00:00:00Z", "to": "2026-01-31T00:00:00Z", "event": "price_changed"},
+        {
+            "from": "2026-01-01T00:00:00Z",
+            "to": "2026-01-31T00:00:00Z",
+            "event": "price_changed",
+            "cursor": "2",
+        },
+    ]
+
+
+def test_a_runs_changes_need_no_range() -> None:
+    sent: list[httpx.QueryParams] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request.url.params)
+        return httpx.Response(200, json=example("list_changes", next_cursor=None))
+
+    page = client(httpx.MockTransport(handler)).changes.list(run_id="run_1").first_page()
+    assert [dict(params) for params in sent] == [{"run_id": "run_1"}]
+    assert page.data[0].members[0].id
+
+
 def test_wait_polls_until_finished_with_backoff(no_sleep: list[float]) -> None:
     states = iter(
         [run(status="running", finished=False)] * 3 + [run(status="completed", finished=True)]
@@ -169,12 +212,19 @@ def test_a_job_that_ends_as_failed_raises_with_its_reason(operation_id: str, sta
         finished=True,
         status_reason="The store blocked the crawl",
     )
-    extralt = client(httpx.MockTransport(lambda request: httpx.Response(200, json=job)))
+    paths: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        return httpx.Response(200, json=job)
+
+    extralt = client(httpx.MockTransport(handler))
     wait = extralt.runs.wait if operation_id == "get_run" else extralt.imports.wait
 
     with pytest.raises(JobFailedError, match="The store blocked the crawl") as raised:
         wait("job_1")
     assert raised.value.resource.status == status
+    assert paths == ["/v1/runs/job_1" if operation_id == "get_run" else "/v1/imports/job_1"]
 
 
 def test_a_stopped_job_is_returned() -> None:

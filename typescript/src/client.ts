@@ -8,8 +8,8 @@ import { Coverage } from './resources/coverage.js';
 import { Entities } from './resources/entities.js';
 import { FacetsResource } from './resources/facets.js';
 import { Imports } from './resources/imports.js';
-import { Markets } from './resources/markets.js';
 import { Pdps } from './resources/pdps.js';
+import { Products } from './resources/products.js';
 import { Runs } from './resources/runs.js';
 import { Schedules } from './resources/schedules.js';
 import { Stores } from './resources/stores.js';
@@ -64,7 +64,7 @@ export class Extralt {
   readonly coverage: Coverage;
   readonly entities: Entities;
   readonly facets: FacetsResource;
-  readonly markets: Markets;
+  readonly products: Products;
   readonly variants: Variants;
 
   constructor(options: ClientOptions = {}) {
@@ -99,7 +99,7 @@ export class Extralt {
     this.coverage = new Coverage(this.http);
     this.entities = new Entities(this.http);
     this.facets = new FacetsResource(this.http);
-    this.markets = new Markets(this.http);
+    this.products = new Products(this.http);
     this.variants = new Variants(this.http);
   }
 }

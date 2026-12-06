@@ -40,6 +40,7 @@ export class Extralt extends SdkExtralt {
   }
 }
 
+export const productId = '233680273479376896';
 export const variantId = '9007199254740993';
 export const client: Extralt = new Extralt();
 export const store: Store = await client.stores.get('example-store.com-US');

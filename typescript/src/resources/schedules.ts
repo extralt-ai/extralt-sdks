@@ -55,8 +55,8 @@ export class Schedules extends Resource {
     return new Paginator(this.http, 'list_schedules', { query, ...options }, (page) => page.data);
   }
 
-  get(id: string, options: CallOptions = {}): Promise<Schedule> {
-    return this.http.request('get_schedule', { path: { id }, ...options });
+  get(scheduleId: string, options: CallOptions = {}): Promise<Schedule> {
+    return this.http.request('get_schedule', { path: { schedule_id: scheduleId }, ...options });
   }
 
   /**
@@ -64,24 +64,28 @@ export class Schedules extends Resource {
    * and `budget: 'unlimited'` removes the limit.
    */
   async update(
-    id: string,
+    scheduleId: string,
     { budget, ...params }: ScheduleUpdateParams,
     options: CallOptions = {},
   ): Promise<Schedule> {
     const body: ScheduleUpdateBody =
       budget === undefined ? params : { ...params, budget: budgetLimit(budget) ?? null };
-    return this.http.request('update_schedule', { path: { id }, body, ...options });
+    return this.http.request('update_schedule', {
+      path: { schedule_id: scheduleId },
+      body,
+      ...options,
+    });
   }
 
-  pause(id: string, options: CallOptions = {}): Promise<Schedule> {
-    return this.http.request('pause_schedule', { path: { id }, ...options });
+  pause(scheduleId: string, options: CallOptions = {}): Promise<Schedule> {
+    return this.http.request('pause_schedule', { path: { schedule_id: scheduleId }, ...options });
   }
 
-  resume(id: string, options: CallOptions = {}): Promise<Schedule> {
-    return this.http.request('resume_schedule', { path: { id }, ...options });
+  resume(scheduleId: string, options: CallOptions = {}): Promise<Schedule> {
+    return this.http.request('resume_schedule', { path: { schedule_id: scheduleId }, ...options });
   }
 
-  async delete(id: string, options: CallOptions = {}): Promise<void> {
-    await this.http.request('delete_schedule', { path: { id }, ...options });
+  async delete(scheduleId: string, options: CallOptions = {}): Promise<void> {
+    await this.http.request('delete_schedule', { path: { schedule_id: scheduleId }, ...options });
   }
 }

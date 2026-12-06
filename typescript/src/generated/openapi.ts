@@ -29,7 +29,7 @@ export interface paths {
         };
         /**
          * List activity events
-         * @description List the largest or latest events of one kind.
+         * @description List the largest or latest events of one kind, a page at a time.
          */
         get: operations["list_activity_events"];
         put?: never;
@@ -129,7 +129,9 @@ export interface paths {
         };
         /**
          * List Changes
-         * @description List the Changes observed in a time window.
+         * @description List the Changes observed in a time range, or in one Run or Import, grouped by observation:
+         *     the Changes one read or check observed on a Listing that share an entity, an event and, for
+         *     offers, the market are one group. `limit` counts groups.
          */
         get: operations["list_changes"];
         put?: never;
@@ -200,7 +202,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/imports/{id}": {
+    "/v1/imports/{import_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -212,28 +214,6 @@ export interface paths {
          * @description Get an Import and its status.
          */
         get: operations["get_import"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/markets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List market Variants
-         * @description List current Variants with their prices and Store coverage. Pass `variant_id`, or pass
-         *     `country` with at least one of `category_id`, `brand` and `store_id`; blank values count as
-         *     absent. With `variant_id`, the other filters are optional and narrow its markets.
-         */
-        get: operations["list_market_variants"];
         put?: never;
         post?: never;
         delete?: never;
@@ -254,7 +234,7 @@ export interface paths {
          * @description List PDPs oldest first, optionally from one Run or Import, one Store or one Listing. `latest`
          *     keeps each Listing's latest PDP, and `url` finds the Listings a URL reached: with both, the
          *     page as it is now in each Store the URL reached. List a PDP's raw bodies with
-         *     `GET /v1/pdps/{id}/raw`.
+         *     `GET /v1/pdps/{pdp_id}/raw`.
          */
         get: operations["list_pdps"];
         put?: never;
@@ -265,7 +245,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/pdps/{id}": {
+    "/v1/pdps/{pdp_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -285,7 +265,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/pdps/{id}/raw": {
+    "/v1/pdps/{pdp_id}/raw": {
         parameters: {
             query?: never;
             header?: never;
@@ -306,7 +286,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/pdps/{id}/raw/{name}": {
+    "/v1/pdps/{pdp_id}/raw/{name}": {
         parameters: {
             query?: never;
             header?: never;
@@ -315,7 +295,7 @@ export interface paths {
         };
         /**
          * Get a PDP's raw body
-         * @description Get one body read for a PDP, by the name `GET /v1/pdps/{id}/raw` lists it under.
+         * @description Get one body read for a PDP, by the name `GET /v1/pdps/{pdp_id}/raw` lists it under.
          */
         get: operations["get_pdp_raw"];
         put?: never;
@@ -368,6 +348,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Products
+         * @description List the current market of each Product, one row per country and currency one of its
+         *     Variants is offered in, from the markets of its Variants there: their count, lowest and
+         *     highest prices and the Stores offering any of them. Pass `product_id`, or pass `country`
+         *     with at least one of `category_id`, `brand` and `store_id`; blank values count as absent.
+         *     With `product_id`, the other filters are optional and narrow its markets.
+         */
+        get: operations["list_products"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/runs": {
         parameters: {
             query?: never;
@@ -389,7 +393,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/runs/{id}": {
+    "/v1/runs/{run_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -406,7 +410,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/runs/{id}/restart": {
+    "/v1/runs/{run_id}/restart": {
         parameters: {
             query?: never;
             header?: never;
@@ -427,7 +431,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/runs/{id}/stop": {
+    "/v1/runs/{run_id}/stop": {
         parameters: {
             query?: never;
             header?: never;
@@ -462,7 +466,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/schedules/{id}": {
+    "/v1/schedules/{schedule_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -481,7 +485,7 @@ export interface paths {
         patch: operations["update_schedule"];
         trace?: never;
     };
-    "/v1/schedules/{id}/pause": {
+    "/v1/schedules/{schedule_id}/pause": {
         parameters: {
             query?: never;
             header?: never;
@@ -498,7 +502,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/schedules/{id}/resume": {
+    "/v1/schedules/{schedule_id}/resume": {
         parameters: {
             query?: never;
             header?: never;
@@ -600,6 +604,29 @@ export interface paths {
          *     the Store again tracks it again.
          */
         post: operations["untrack_store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Variants
+         * @description List the current market of each Variant, one row per country and currency, with its prices
+         *     and Store coverage. Pass `product_id`, or pass `country` with at least one of
+         *     `category_id`, `brand` and `store_id`; blank values count as absent. With `product_id`, the
+         *     other filters are optional and narrow its Variants' markets.
+         */
+        get: operations["list_variants"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -709,7 +736,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/webhooks/{id}": {
+    "/v1/webhooks/{webhook_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -731,7 +758,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/webhooks/{id}/test": {
+    "/v1/webhooks/{webhook_id}/test": {
         parameters: {
             query?: never;
             header?: never;
@@ -1260,7 +1287,7 @@ export interface webhooks {
         get?: never;
         put?: never;
         /**
-         * Sent on request by `POST /v1/webhooks/{id}/test`; it can't be subscribed to
+         * Sent on request by `POST /v1/webhooks/{webhook_id}/test`; it can't be subscribed to
          * @description Sent once, as a signed JSON POST, to the endpoint named in the request, whatever event types it subscribes to.
          */
         post: {
@@ -1450,11 +1477,8 @@ export interface components {
              */
             variant_id: string | null;
         };
-        ActivityEventList: {
-            /**
-             * @description Price kinds by the size of the change, the others newest first. The Changes feed pages
-             *     through every event.
-             */
+        ActivityEventPage: {
+            /** @description Price kinds by the size of the change, the others newest first. */
             data: components["schemas"]["ActivityEvent"][];
             /**
              * Format: date-time
@@ -1469,6 +1493,11 @@ export interface components {
              * @example price_decrease
              */
             kind: string;
+            /**
+             * @description Opaque cursor for the next page; `null` on the final page.
+             * @example eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9
+             */
+            next_cursor: string | null;
             /**
              * Format: date-time
              * @example 2026-09-28T08:14:03Z
@@ -1541,8 +1570,11 @@ export interface components {
              */
             analysis_id: string;
             coverage: components["schemas"]["AssortmentOverlapCoverage"];
-            /** @description At most `limit` rows of evidence, sorted; the summary and coverage span the whole scope. */
-            data: components["schemas"]["AssortmentOverlapRow"][];
+            /**
+             * @description At most `limit` groups of evidence, sorted as their rows, ties by their first Variant;
+             *     the summary and coverage span the whole scope.
+             */
+            data: components["schemas"]["AssortmentOverlapGroup"][];
             freshness: components["schemas"]["AnalysisFreshness"];
             /**
              * Format: date-time
@@ -1575,6 +1607,33 @@ export interface components {
              * @description SKUs on their page in the two Stores not matched to a Variant yet, so not compared.
              */
             unmatched_sku_count: number;
+        };
+        /**
+         * @description Rows of assortment overlap that one Product gives with the same result, as one: its
+         *     Variants with the same membership and Listing counts.
+         */
+        AssortmentOverlapGroup: {
+            /**
+             * Format: int64
+             * @description Rows in the group; `members` lists the first 1,000.
+             */
+            count: number;
+            /** @description The group's rows in the answer's order, then by id. */
+            members: components["schemas"]["AssortmentOverlapRow"][];
+            /**
+             * @description The option keys every member states, with the one value they all state.
+             * @example {
+             *       "color": "Black"
+             *     }
+             */
+            options_shared: {
+                [key: string]: string;
+            };
+            /**
+             * @description The option keys whose values differ between members, or that some members do not
+             *     state.
+             */
+            options_varying: components["schemas"]["OptionDimension"][];
         };
         AssortmentOverlapRow: {
             /** @example Northwind */
@@ -1631,6 +1690,34 @@ export interface components {
             shared_variant_count: number;
             /** Format: int64 */
             union_variant_count: number;
+        };
+        /**
+         * @description Availability changes that differ only in their options, as one: a Store's and seller's
+         *     series of one Product, or of one Listing while unmatched, with the same previous state,
+         *     current state and transition.
+         */
+        AvailabilityChangeGroup: {
+            /**
+             * Format: int64
+             * @description Rows in the group; `members` lists the first 1,000.
+             */
+            count: number;
+            /** @description The group's rows in the answer's order, then by id. */
+            members: components["schemas"]["AvailabilityChangeRow"][];
+            /**
+             * @description The option keys every member states, with the one value they all state.
+             * @example {
+             *       "color": "Black"
+             *     }
+             */
+            options_shared: {
+                [key: string]: string;
+            };
+            /**
+             * @description The option keys whose values differ between members, or that some members do not
+             *     state.
+             */
+            options_varying: components["schemas"]["OptionDimension"][];
         };
         AvailabilityChangeRow: {
             baseline: components["schemas"]["AnalysisBaseline"];
@@ -1696,8 +1783,11 @@ export interface components {
              */
             analysis_id: string;
             coverage: components["schemas"]["AvailabilityChangesCoverage"];
-            /** @description At most `limit` rows of evidence, sorted; the summary and coverage span the whole scope. */
-            data: components["schemas"]["AvailabilityChangeRow"][];
+            /**
+             * @description At most `limit` groups of evidence, newest observation of the group first, ties by
+             *     their first series; the summary and coverage span the whole scope.
+             */
+            data: components["schemas"]["AvailabilityChangeGroup"][];
             freshness: components["schemas"]["AnalysisFreshness"];
             /**
              * Format: date-time
@@ -1910,177 +2000,6 @@ export interface components {
              */
             not_in?: string[];
         };
-        /**
-         * @example {
-         *       "after": {},
-         *       "after_availability": "available",
-         *       "after_offer": {
-         *         "compare_at_price": "149.99",
-         *         "observed_at": "2026-09-28T08:14:03Z",
-         *         "pdp_id": "234070802181193728",
-         *         "seller_key": "example-store.com-US",
-         *         "stock_level": "normal"
-         *       },
-         *       "after_price": "119.99",
-         *       "before": {},
-         *       "before_availability": "available",
-         *       "before_offer": {
-         *         "compare_at_price": "149.99",
-         *         "observed_at": "2026-09-21T08:12:47Z",
-         *         "pdp_id": "233950211874304000",
-         *         "seller_key": "example-store.com-US",
-         *         "stock_level": "normal"
-         *       },
-         *       "before_price": "129.99",
-         *       "brand": "Northwind",
-         *       "check_id": null,
-         *       "condition": "new",
-         *       "country": "US",
-         *       "currency": "USD",
-         *       "detected_at": "2026-09-28T08:15:10Z",
-         *       "entity": "offer",
-         *       "event": "price_changed",
-         *       "fields": [],
-         *       "id": "5902113478820146533",
-         *       "implied": false,
-         *       "listing_id": "1780130042449153771",
-         *       "observation_id": "8130567201457302311",
-         *       "observed_at": "2026-09-28T08:14:03Z",
-         *       "options": {
-         *         "color": "Black",
-         *         "size": "10"
-         *       },
-         *       "pdp_id": "234070802181193728",
-         *       "product_id": "233680273479376896",
-         *       "run_id": "kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje",
-         *       "seller": "Example Store",
-         *       "seller_key": "example-store.com-US",
-         *       "sku_id": "6718083383825458800",
-         *       "store_host": "www.example-store.com",
-         *       "store_id": "example-store.com-US",
-         *       "title": "Trail Runner 2",
-         *       "url": "https://www.example-store.com/products/trail-runner-2",
-         *       "variant_id": "233680273479376902"
-         *     }
-         */
-        Change: {
-            /** @description The values of `fields` after a content Change, likewise. */
-            after: {
-                [key: string]: unknown;
-            };
-            after_availability: components["schemas"]["OfferAvailability"] | null;
-            after_offer: components["schemas"]["ChangeOffer"] | null;
-            after_price: components["schemas"]["PriceAmount"] | null;
-            /**
-             * @description The values of `fields` before a content Change, by column; empty otherwise. A column
-             *     that was null or an empty object there is absent.
-             */
-            before: {
-                [key: string]: unknown;
-            };
-            before_availability: components["schemas"]["OfferAvailability"] | null;
-            before_offer: components["schemas"]["ChangeOffer"] | null;
-            before_price: components["schemas"]["PriceAmount"] | null;
-            /** @example Northwind */
-            brand: string;
-            check_id: string | null;
-            condition: string | null;
-            country: components["schemas"]["CountryCode"] | null;
-            currency: components["schemas"]["CurrencyCode"] | null;
-            /**
-             * Format: date-time
-             * @description When the producer wrote it; `observed_at` defines the window.
-             * @example 2026-09-28T08:14:03Z
-             */
-            detected_at: string;
-            /**
-             * @description What a Change is about: a Listing (a store product page), one of its SKUs (a
-             *     configuration), or one offer series of a SKU (a seller, currency and condition).
-             *
-             *     Known values: `listing`, `sku`, `offer`. Others may be added.
-             * @example offer
-             */
-            entity: string;
-            /**
-             * @description Known values: `added`, `removed`, `reappeared`, `price_changed`, `compare_at_price_changed`, `availability_changed`, `content_changed`. Others may be added.
-             * @example price_changed
-             */
-            event: string;
-            /**
-             * @description The content columns a content Change edited: the Listing's (`title`, `description`,
-             *     `images`, `options`...) or the SKU's (`images`, `gtin`, `options`...). Empty otherwise.
-             */
-            fields: string[];
-            id: string;
-            /**
-             * @description Its Listing's, or for an offer its SKU's, same Change in the same read or check
-             *     stands for it. Always false unless `include_implied` asked for implied Changes.
-             */
-            implied: boolean;
-            /** @example 1780130042449153771 */
-            listing_id: string;
-            /**
-             * @description The read or check the Change was observed in.
-             * @example 8130567201457302311
-             */
-            observation_id: string;
-            /**
-             * Format: date-time
-             * @example 2026-09-28T08:14:03Z
-             */
-            observed_at: string;
-            /**
-             * @example {
-             *       "color": "Black",
-             *       "size": "10"
-             *     }
-             */
-            options: {
-                [key: string]: string;
-            };
-            /** @example 234070802181193728 */
-            pdp_id: string | null;
-            /**
-             * @description The SKU's current Product; null for a Listing Change and until matching has matched
-             *     the SKU.
-             * @example 233680273479376896
-             */
-            product_id: string | null;
-            /**
-             * @description The Run the Change was observed in; empty when an Import observed it.
-             * @example kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje
-             */
-            run_id: string;
-            /** @description The offer's seller as observed; empty for a Listing or SKU Change. */
-            seller: string;
-            /**
-             * @description The offer series' seller key; empty for a Listing or SKU Change.
-             * @example example-store.com-US
-             */
-            seller_key: string;
-            /**
-             * @description The SKU of a SKU or offer Change; null for a Listing Change.
-             * @example 6718083383825458800
-             */
-            sku_id: string | null;
-            /** @example www.example-store.com */
-            store_host: string;
-            /** @example example-store.com-US */
-            store_id: string;
-            /**
-             * @description Current display information; observation-time evidence stays in the offers.
-             * @example Trail Runner 2
-             */
-            title: string;
-            /** @example https://www.example-store.com/products/trail-runner-2 */
-            url: string | null;
-            /**
-             * @description The SKU's current Variant; null for a Listing Change and until matching has matched
-             *     the SKU.
-             * @example 233680273479376902
-             */
-            variant_id: string | null;
-        };
         ChangeCount: {
             /** Format: int64 */
             count: number;
@@ -2111,6 +2030,300 @@ export interface components {
          */
         ChangeEvent: "added" | "removed" | "reappeared" | "price_changed" | "compare_at_price_changed" | "availability_changed" | "content_changed";
         /**
+         * @description The Changes one read or check observed on a Listing that share an entity, an event and,
+         *     for offers, the market: a page's price moving for several sizes is one group.
+         * @example {
+         *       "brand": "Northwind",
+         *       "check_id": null,
+         *       "condition": "new",
+         *       "count": 1,
+         *       "country": "US",
+         *       "currency": "USD",
+         *       "entity": "offer",
+         *       "event": "price_changed",
+         *       "image": "https://cdn.example-store.com/images/trail-runner-2-black.jpg",
+         *       "listing_id": "1780130042449153771",
+         *       "members": [
+         *         {
+         *           "after": {},
+         *           "after_availability": "available",
+         *           "after_offer": {
+         *             "compare_at_price": "149.99",
+         *             "observed_at": "2026-09-28T08:14:03Z",
+         *             "pdp_id": "234070802181193728",
+         *             "seller_key": "example-store.com-US",
+         *             "stock_level": "normal"
+         *           },
+         *           "after_price": "119.99",
+         *           "before": {},
+         *           "before_availability": "available",
+         *           "before_offer": {
+         *             "compare_at_price": "149.99",
+         *             "observed_at": "2026-09-21T08:12:47Z",
+         *             "pdp_id": "233950211874304000",
+         *             "seller_key": "example-store.com-US",
+         *             "stock_level": "normal"
+         *           },
+         *           "before_price": "129.99",
+         *           "detected_at": "2026-09-28T08:15:10Z",
+         *           "fields": [],
+         *           "id": "5902113478820146533",
+         *           "implied": false,
+         *           "options": {
+         *             "color": "Black",
+         *             "size": "10"
+         *           },
+         *           "product_id": "233680273479376896",
+         *           "seller": "Example Store",
+         *           "seller_key": "example-store.com-US",
+         *           "sku_id": "6718083383825458800",
+         *           "variant_id": "233680273479376902"
+         *         }
+         *       ],
+         *       "observation_id": "8130567201457302311",
+         *       "observed_at": "2026-09-28T08:14:03Z",
+         *       "options_shared": {
+         *         "color": "Black",
+         *         "size": "10"
+         *       },
+         *       "options_varying": [],
+         *       "pdp_id": "234070802181193728",
+         *       "run_id": "kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje",
+         *       "store_host": "www.example-store.com",
+         *       "store_id": "example-store.com-US",
+         *       "title": "Trail Runner 2",
+         *       "url": "https://www.example-store.com/products/trail-runner-2"
+         *     }
+         */
+        ChangeGroup: {
+            /** @example Northwind */
+            brand: string;
+            check_id: string | null;
+            condition: string | null;
+            /**
+             * Format: int64
+             * @description Changes in the group; `members` lists the first 1,000 by id.
+             */
+            count: number;
+            country: components["schemas"]["CountryCode"] | null;
+            currency: components["schemas"]["CurrencyCode"] | null;
+            /**
+             * @description What a Change is about: a Listing (a store product page), one of its SKUs (a
+             *     configuration), or one offer series of a SKU (a seller, currency and condition).
+             *
+             *     Known values: `listing`, `sku`, `offer`. Others may be added.
+             * @example offer
+             */
+            entity: string;
+            /**
+             * @description Known values: `added`, `removed`, `reappeared`, `price_changed`, `compare_at_price_changed`, `availability_changed`, `content_changed`. Others may be added.
+             * @example price_changed
+             */
+            event: string;
+            /**
+             * @description The image the row shows: the first image every member SKU lists when they all list
+             *     the same one, else the Listing's first image; null when neither has one. A Listing
+             *     group takes the Listing's first image.
+             */
+            image: string | null;
+            /** @example 1780130042449153771 */
+            listing_id: string;
+            /** @description The group's Changes by id. */
+            members: components["schemas"]["ChangeGroupMember"][];
+            /**
+             * @description The read or check the Changes were observed in.
+             * @example 8130567201457302311
+             */
+            observation_id: string;
+            /**
+             * Format: date-time
+             * @example 2026-09-28T08:14:03Z
+             */
+            observed_at: string;
+            /**
+             * @description The option keys every member states, with the one value they all state.
+             * @example {
+             *       "color": "Black"
+             *     }
+             */
+            options_shared: {
+                [key: string]: string;
+            };
+            /**
+             * @description The option keys whose values differ between members, or that some members do not
+             *     state.
+             */
+            options_varying: components["schemas"]["OptionDimension"][];
+            /** @example 234070802181193728 */
+            pdp_id: string | null;
+            /**
+             * @description The Run the Changes were observed in; empty when an Import observed them.
+             * @example kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje
+             */
+            run_id: string;
+            /** @example www.example-store.com */
+            store_host: string;
+            /** @example example-store.com-US */
+            store_id: string;
+            /**
+             * @description The Listing's current English title, brand and URL.
+             * @example Trail Runner 2
+             */
+            title: string;
+            /** @example https://www.example-store.com/products/trail-runner-2 */
+            url: string | null;
+        };
+        /**
+         * @description One Change of a group. A Listing group has one member, without a SKU.
+         * @example {
+         *       "after": {},
+         *       "after_availability": "available",
+         *       "after_offer": {
+         *         "compare_at_price": "149.99",
+         *         "observed_at": "2026-09-28T08:14:03Z",
+         *         "pdp_id": "234070802181193728",
+         *         "seller_key": "example-store.com-US",
+         *         "stock_level": "normal"
+         *       },
+         *       "after_price": "119.99",
+         *       "before": {},
+         *       "before_availability": "available",
+         *       "before_offer": {
+         *         "compare_at_price": "149.99",
+         *         "observed_at": "2026-09-21T08:12:47Z",
+         *         "pdp_id": "233950211874304000",
+         *         "seller_key": "example-store.com-US",
+         *         "stock_level": "normal"
+         *       },
+         *       "before_price": "129.99",
+         *       "detected_at": "2026-09-28T08:15:10Z",
+         *       "fields": [],
+         *       "id": "5902113478820146533",
+         *       "implied": false,
+         *       "options": {
+         *         "color": "Black",
+         *         "size": "10"
+         *       },
+         *       "product_id": "233680273479376896",
+         *       "seller": "Example Store",
+         *       "seller_key": "example-store.com-US",
+         *       "sku_id": "6718083383825458800",
+         *       "variant_id": "233680273479376902"
+         *     }
+         */
+        ChangeGroupMember: {
+            /** @description The values of `fields` after a content Change, likewise. */
+            after: {
+                [key: string]: unknown;
+            };
+            after_availability: components["schemas"]["OfferAvailability"] | null;
+            after_offer: components["schemas"]["ChangeOffer"] | null;
+            after_price: components["schemas"]["PriceAmount"] | null;
+            /**
+             * @description The values of `fields` before a content Change, by column; empty otherwise. A column
+             *     that was null or an empty object there is absent.
+             */
+            before: {
+                [key: string]: unknown;
+            };
+            before_availability: components["schemas"]["OfferAvailability"] | null;
+            before_offer: components["schemas"]["ChangeOffer"] | null;
+            before_price: components["schemas"]["PriceAmount"] | null;
+            /**
+             * Format: date-time
+             * @description When the producer wrote it; `observed_at` defines the window.
+             * @example 2026-09-28T08:14:03Z
+             */
+            detected_at: string;
+            /**
+             * @description The content columns a content Change edited: the Listing's (`title`, `description`,
+             *     `images`, `options`...) or the SKU's (`images`, `gtin`, `options`...). Empty otherwise.
+             */
+            fields: string[];
+            id: string;
+            /**
+             * @description Its Listing's, or for an offer its SKU's, same Change in the same read or check stands
+             *     for it. Always false unless `include_implied` asked for implied Changes.
+             */
+            implied: boolean;
+            /**
+             * @description The SKU's options as its page states them; empty for a Listing Change.
+             * @example {
+             *       "color": "Black",
+             *       "size": "10"
+             *     }
+             */
+            options: {
+                [key: string]: string;
+            };
+            /**
+             * @description The SKU's current Product; null for a Listing Change and until matching has matched
+             *     the SKU.
+             * @example 233680273479376896
+             */
+            product_id: string | null;
+            /** @description The offer's seller as observed; empty for a Listing or SKU Change. */
+            seller: string;
+            /**
+             * @description The offer series' seller key; empty for a Listing or SKU Change.
+             * @example example-store.com-US
+             */
+            seller_key: string;
+            /**
+             * @description The SKU of a SKU or offer Change; null for a Listing Change.
+             * @example 6718083383825458800
+             */
+            sku_id: string | null;
+            /**
+             * @description The SKU's current Variant; null for a Listing Change and until matching has matched
+             *     the SKU.
+             * @example 233680273479376902
+             */
+            variant_id: string | null;
+        };
+        /**
+         * @description The Changes of a range grouped by observation: one group per read or check of a Listing,
+         *     entity, event and, for offers, market.
+         */
+        ChangeGroupPage: {
+            /**
+             * Format: int64
+             * @description Changes in the range under the filters, exact.
+             */
+            change_count: number;
+            /**
+             * Format: int64
+             * @description Groups in the range under the filters, the rows `data` pages through: exact up to
+             *     131,072, an estimate above.
+             */
+            count: number;
+            /**
+             * @description Countries with visible Changes in this organization's range, independent of filters and
+             *     pagination.
+             */
+            countries: components["schemas"]["CountryCode"][];
+            /** @description At most `limit` groups, each whole. */
+            data: components["schemas"]["ChangeGroup"][];
+            /**
+             * Format: date-time
+             * @description The range read: `from` and `to` as given, or as they defaulted.
+             * @example 2026-09-28T08:14:03Z
+             */
+            from: string;
+            /**
+             * @description Opaque cursor for the next page; `null` on the final page.
+             * @example eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9
+             */
+            next_cursor: string | null;
+            /** @description Changes by entity and event under the filters. */
+            summary: components["schemas"]["ChangeCount"][];
+            /**
+             * Format: date-time
+             * @example 2026-09-28T08:14:03Z
+             */
+            to: string;
+        };
+        /**
          * @description The offer behind one side of an offer Change: the read that observed it. Price and
          *     availability are the Change's typed fields.
          */
@@ -2127,34 +2340,6 @@ export interface components {
             seller_key: string;
             stock_level: components["schemas"]["OfferStockLevel"];
         };
-        ChangePage: {
-            /** Format: int64 */
-            count: number;
-            /** @description Countries with visible Changes in this organization's time window, independent of filters and pagination. */
-            countries: components["schemas"]["CountryCode"][];
-            data: components["schemas"]["Change"][];
-            /**
-             * @description Opaque cursor for the next page; `null` on the final page.
-             * @example eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9
-             */
-            next_cursor: string | null;
-            summary: components["schemas"]["ChangeCount"][];
-            /**
-             * Format: date-time
-             * @example 2026-09-28T08:14:03Z
-             */
-            to: string;
-            /**
-             * @description Known values: `1h`, `1d`, `1w`, `1m`. Others may be added.
-             * @example 1w
-             */
-            window: string;
-        };
-        /**
-         * @example 1w
-         * @enum {string}
-         */
-        ChangeWindow: "1h" | "1d" | "1w" | "1m";
         /**
          * @description An assigned ISO 3166-1 alpha-2 country code, in its canonical upper case.
          * @example US
@@ -2172,7 +2357,10 @@ export interface components {
              * @example 2026-09-28T08:14:03Z
              */
             latest_observed_at: string | null;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Store product pages listing an offer now.
+             */
             listings: number;
             /** Format: int64 */
             offers: number;
@@ -2183,15 +2371,27 @@ export interface components {
             oldest_observed_at: string | null;
             /**
              * Format: int64
+             * @description Products with a matched Variant listed now.
+             */
+            products: number;
+            /**
+             * Format: int64
              * @description Listings whose latest observation trails the newest in their Store by over 30 days.
              */
             stale_listings: number;
             /** Format: int64 */
             unknown_offers: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Matched Variants listed now, each counted once across Stores.
+             */
             variants: number;
         };
         CoverageSummary: {
+            /**
+             * @description By the category of the Product: only offers of SKUs matched to a Variant, where country
+             *     and Store buckets count every listed offer.
+             */
             categories: components["schemas"]["CoverageBucket"][];
             countries: components["schemas"]["CoverageBucket"][];
             stores: components["schemas"]["CoverageBucket"][];
@@ -2215,13 +2415,24 @@ export interface components {
              * @example 2026-09-28T08:14:03Z
              */
             latest_observed_at: string | null;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Store product pages listing an offer now.
+             */
             listings: number;
+            /**
+             * Format: int64
+             * @description Products with a matched Variant listed now.
+             */
+            products: number;
             /** Format: int64 */
             stores: number;
             /** Format: int64 */
             unknown_offers: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Matched Variants listed now, each counted once across Stores.
+             */
             variants: number;
             /** Format: int64 */
             verticals: number;
@@ -2357,7 +2568,7 @@ export interface components {
             name: string;
             /**
              * Format: int64
-             * @description Of those, the organization's first PDP of a product, charged as new.
+             * @description Of those, the organization's first PDP of a Listing, charged as new.
              * @example 310
              */
             new_pdps: number;
@@ -2381,7 +2592,7 @@ export interface components {
              */
             updated_at?: string | null;
         };
-        /** @description An Import event's body. `data` is the Import as `GET /v1/imports/{id}` returns it. */
+        /** @description An Import event's body. `data` is the Import as `GET /v1/imports/{import_id}` returns it. */
         ImportEvent: {
             /**
              * Format: date-time
@@ -2412,101 +2623,6 @@ export interface components {
          * @example en
          */
         LanguageCode: string;
-        /**
-         * @example {
-         *       "available_offer_count": 2,
-         *       "brand": "Northwind",
-         *       "category_id": "aa-8-8",
-         *       "category_path": "Apparel & Accessories > Shoes > Sneakers",
-         *       "condition": "new",
-         *       "country": "US",
-         *       "currency": "USD",
-         *       "current_offer_count": 2,
-         *       "highest_price": "129.99",
-         *       "latest_observed_at": "2026-09-28T08:14:03Z",
-         *       "lowest_price": "119.99",
-         *       "median_price": "124.99",
-         *       "options": {
-         *         "color": "Black",
-         *         "size": "10"
-         *       },
-         *       "price_spread": "10",
-         *       "product_id": "233680273479376896",
-         *       "seller_count": 2,
-         *       "store_count": 2,
-         *       "title": "Trail Runner 2",
-         *       "variant_id": "233680273479376902",
-         *       "vertical_id": "aa"
-         *     }
-         */
-        MarketVariant: {
-            /** Format: int64 */
-            available_offer_count: number;
-            /** @example Northwind */
-            brand: string;
-            /** @example aa-8-8 */
-            category_id: string;
-            /** @example Apparel & Accessories > Shoes > Sneakers */
-            category_path: string;
-            /**
-             * @description Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
-             * @example new
-             */
-            condition: string;
-            country: components["schemas"]["CountryCode"];
-            currency: components["schemas"]["CurrencyCode"];
-            /** Format: int64 */
-            current_offer_count: number;
-            highest_price: components["schemas"]["PriceAmount"] | null;
-            /**
-             * Format: date-time
-             * @example 2026-09-28T08:14:03Z
-             */
-            latest_observed_at: string | null;
-            lowest_price: components["schemas"]["PriceAmount"] | null;
-            /** @description Exact median of eligible Store prices, or null without an eligible offer. */
-            median_price: string | null;
-            /**
-             * @example {
-             *       "color": "Black",
-             *       "size": "10"
-             *     }
-             */
-            options: {
-                [key: string]: string;
-            };
-            price_spread: components["schemas"]["PriceAmount"] | null;
-            /** @example 233680273479376896 */
-            product_id: string;
-            /** Format: int64 */
-            seller_count: number;
-            /** Format: int64 */
-            store_count: number;
-            /** @example Trail Runner 2 */
-            title: string;
-            /** @example 233680273479376902 */
-            variant_id: string;
-            /** @example aa */
-            vertical_id: string;
-        };
-        MarketVariantPage: {
-            /** Format: int64 */
-            count: number;
-            data: components["schemas"]["MarketVariant"][];
-            /**
-             * @description Opaque cursor for the next page; `null` on the final page.
-             * @example eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9
-             */
-            next_cursor: string | null;
-            /**
-             * Format: int64
-             * @description SKUs on their page in the country, or in every country without one, not matched to a
-             *     Variant yet, so in no market; `store_id`, `brand` and `category_id` do not narrow it.
-             */
-            unmatched_sku_count: number;
-        };
-        /** @enum {string} */
-        MarketVariantSort: "default" | "title_asc" | "title_desc" | "lowest_price_asc" | "lowest_price_desc" | "median_price_asc" | "median_price_desc" | "highest_price_asc" | "highest_price_desc" | "store_count_asc" | "store_count_desc" | "observed_asc" | "observed_desc";
         /** @enum {string} */
         ObservedSort: "observed_asc" | "observed_desc";
         /**
@@ -2604,6 +2720,27 @@ export interface components {
          * @enum {string}
          */
         OfferStockLevel: "unknown" | "low" | "normal";
+        /**
+         * @description An option key that differs between the members of a group.
+         * @example {
+         *       "distinct": 2,
+         *       "key": "size",
+         *       "values": [
+         *         "10",
+         *         "10.5"
+         *       ]
+         *     }
+         */
+        OptionDimension: {
+            /**
+             * Format: int32
+             * @description Distinct values the members state for it.
+             */
+            distinct: number;
+            key: string;
+            /** @description Those values, sorted, at most 10. */
+            values: string[];
+        };
         OwnStore: {
             source: components["schemas"]["OwnStoreSource"];
         };
@@ -2805,7 +2942,7 @@ export interface components {
         };
         /**
          * @description A body read for a PDP, described without its text: read it with
-         *     `GET /v1/pdps/{id}/raw/{name}`.
+         *     `GET /v1/pdps/{pdp_id}/raw/{name}`.
          */
         PdpBody: {
             /**
@@ -3100,6 +3237,33 @@ export interface components {
             source_kind: string;
         };
         /**
+         * @description Price movements that differ only in their options, as one: a Store's and seller's series of
+         *     one Product, or of one Listing while unmatched, that moved between the same prices.
+         */
+        PriceMovementGroup: {
+            /**
+             * Format: int64
+             * @description Rows in the group; `members` lists the first 1,000.
+             */
+            count: number;
+            /** @description The group's rows in the answer's order, then by id. */
+            members: components["schemas"]["PriceMovementRow"][];
+            /**
+             * @description The option keys every member states, with the one value they all state.
+             * @example {
+             *       "color": "Black"
+             *     }
+             */
+            options_shared: {
+                [key: string]: string;
+            };
+            /**
+             * @description The option keys whose values differ between members, or that some members do not
+             *     state.
+             */
+            options_varying: components["schemas"]["OptionDimension"][];
+        };
+        /**
          * @example {
          *       "baseline": "window_start",
          *       "brand": "Northwind",
@@ -3210,8 +3374,11 @@ export interface components {
              */
             analysis_id: string;
             coverage: components["schemas"]["PriceMovementsCoverage"];
-            /** @description At most `limit` rows of evidence, sorted; the summary and coverage span the whole scope. */
-            data: components["schemas"]["PriceMovementRow"][];
+            /**
+             * @description At most `limit` groups of evidence, sorted as their rows with the group's newest
+             *     observation, ties by their first series; the summary and coverage span the whole scope.
+             */
+            data: components["schemas"]["PriceMovementGroup"][];
             freshness: components["schemas"]["AnalysisFreshness"];
             /**
              * Format: date-time
@@ -3304,8 +3471,11 @@ export interface components {
              */
             analysis_id: string;
             coverage: components["schemas"]["PricePositionCoverage"];
-            /** @description At most `limit` rows of evidence, sorted; the summary and coverage span the whole scope. */
-            data: components["schemas"]["PricePositionRow"][];
+            /**
+             * @description At most `limit` groups of evidence, sorted as their rows, ties by their first Variant;
+             *     the summary and coverage span the whole scope.
+             */
+            data: components["schemas"]["PricePositionGroup"][];
             freshness: components["schemas"]["AnalysisFreshness"];
             /**
              * Format: date-time
@@ -3364,6 +3534,33 @@ export interface components {
             sku_id: string;
             /** @example https://www.example-store.com/products/trail-runner-2 */
             url: string;
+        };
+        /**
+         * @description Rows of price position that one Product gives with the same result, as one: its Variants
+         *     with the same prices, rank and Store count.
+         */
+        PricePositionGroup: {
+            /**
+             * Format: int64
+             * @description Rows in the group; `members` lists the first 1,000.
+             */
+            count: number;
+            /** @description The group's rows in the answer's order, then by id. */
+            members: components["schemas"]["PricePositionRow"][];
+            /**
+             * @description The option keys every member states, with the one value they all state.
+             * @example {
+             *       "color": "Black"
+             *     }
+             */
+            options_shared: {
+                [key: string]: string;
+            };
+            /**
+             * @description The option keys whose values differ between members, or that some members do not
+             *     state.
+             */
+            options_varying: components["schemas"]["OptionDimension"][];
         };
         /**
          * @example {
@@ -3523,6 +3720,93 @@ export interface components {
              */
             price_index: string | null;
         };
+        /**
+         * @description A Product's current market: the markets of its Variants in one country, currency and
+         *     condition, taken together.
+         * @example {
+         *       "brand": "Northwind",
+         *       "category_id": "aa-8-8",
+         *       "category_path": "Apparel & Accessories > Shoes > Sneakers",
+         *       "condition": "new",
+         *       "country": "US",
+         *       "currency": "USD",
+         *       "highest_price": "129.99",
+         *       "latest_observed_at": "2026-09-28T08:14:03Z",
+         *       "lowest_price": "114.99",
+         *       "product_id": "233680273479376896",
+         *       "store_count": 2,
+         *       "title": "Trail Runner 2",
+         *       "variant_count": 2
+         *     }
+         */
+        ProductMarket: {
+            /** @example Northwind */
+            brand: string;
+            /** @example aa-8-8 */
+            category_id: string;
+            /** @example Apparel & Accessories > Shoes > Sneakers */
+            category_path: string;
+            /**
+             * @description Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
+             * @example new
+             */
+            condition: string;
+            country: components["schemas"]["CountryCode"];
+            currency: components["schemas"]["CurrencyCode"];
+            highest_price: components["schemas"]["PriceAmount"] | null;
+            /**
+             * Format: date-time
+             * @example 2026-09-28T08:14:03Z
+             */
+            latest_observed_at: string | null;
+            lowest_price: components["schemas"]["PriceAmount"] | null;
+            /** @example 233680273479376896 */
+            product_id: string;
+            /**
+             * Format: int64
+             * @description Stores with an available offer of any of its Variants, each counted once.
+             */
+            store_count: number;
+            /** @example Trail Runner 2 */
+            title: string;
+            /**
+             * Format: int64
+             * @description Its Variants in the market.
+             */
+            variant_count: number;
+        };
+        ProductPage: {
+            /**
+             * Format: int64
+             * @description Rows in the scope: each Product once per country and currency one of its Variants is
+             *     offered in.
+             */
+            count: number;
+            data: components["schemas"]["ProductMarket"][];
+            /**
+             * @description Opaque cursor for the next page; `null` on the final page.
+             * @example eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9
+             */
+            next_cursor: string | null;
+            /**
+             * Format: int64
+             * @description SKUs on their page in the country, or in every country without one, not matched to a
+             *     Variant yet, so in no market; `store_id`, `brand` and `category_id` do not narrow it.
+             */
+            unmatched_sku_count: number;
+            /**
+             * Format: int64
+             * @description The rows' Variants, once per country and currency they are offered in: the `count` of
+             *     `/v1/variants` under the same filters.
+             */
+            variant_count: number;
+        };
+        /**
+         * @description `default` puts first the Products with the most available offers, then the most Stores,
+         *     then the newest observation. Price sorts keep rows without a price last.
+         * @enum {string}
+         */
+        ProductSort: "default" | "title_asc" | "title_desc" | "lowest_price_asc" | "lowest_price_desc" | "highest_price_asc" | "highest_price_desc" | "store_count_asc" | "store_count_desc" | "observed_asc" | "observed_desc";
         ReviewEvidence: {
             /** @description The newest 100 ratings, one per Listing, each counted once even when shared by SKUs. */
             data: components["schemas"]["ReviewSignal"][];
@@ -3593,7 +3877,7 @@ export interface components {
             name: string;
             /**
              * Format: int64
-             * @description Of those, the organization's first PDP of a product, charged as new.
+             * @description Of those, the organization's first PDP of a Listing, charged as new.
              * @example 40
              */
             new_pdps: number;
@@ -3649,7 +3933,7 @@ export interface components {
              */
             store_id: string;
         };
-        /** @description A Run event's body. `data` is the Run as `GET /v1/runs/{id}` returns it. */
+        /** @description A Run event's body. `data` is the Run as `GET /v1/runs/{run_id}` returns it. */
         RunEvent: {
             /**
              * Format: date-time
@@ -3721,7 +4005,7 @@ export interface components {
             name: string;
             /**
              * Format: int64
-             * @description Of those, the organization's first PDP of a product, charged as new.
+             * @description Of those, the organization's first PDP of a Listing, charged as new.
              * @example 40
              */
             new_pdps: number;
@@ -3999,14 +4283,15 @@ export interface components {
             cheapest_share: number | null;
             /**
              * Format: int64
-             * @description Comparable Variants where this Store's lowest price is the lowest observed; ties count
-             *     for every Store at the lowest price.
+             * @description Comparable Variants where this Store's lowest price is the lowest observed, once per
+             *     currency; ties count for every Store at the lowest price.
              */
             cheapest_variant_count: number;
             /**
              * Format: int64
              * @description Variants this Store and at least one other Store of the same country and currency both
-             *     offer new and available, from Listings that are not stale.
+             *     offer new and available, from Listings that are not stale; a Variant counts once per
+             *     currency, since prices compare only within one.
              */
             comparable_variant_count: number;
             currencies: components["schemas"]["CurrencyCode"][];
@@ -4208,6 +4493,103 @@ export interface components {
             /** @example 233680273479376902 */
             variant_id: string;
         };
+        /**
+         * @description A Variant's current market: its offers in one country, currency and condition.
+         * @example {
+         *       "available_offer_count": 2,
+         *       "brand": "Northwind",
+         *       "category_id": "aa-8-8",
+         *       "category_path": "Apparel & Accessories > Shoes > Sneakers",
+         *       "condition": "new",
+         *       "country": "US",
+         *       "currency": "USD",
+         *       "current_offer_count": 2,
+         *       "highest_price": "129.99",
+         *       "latest_observed_at": "2026-09-28T08:14:03Z",
+         *       "lowest_price": "119.99",
+         *       "median_price": "124.99",
+         *       "options": {
+         *         "color": "Black",
+         *         "size": "10"
+         *       },
+         *       "price_spread": "10",
+         *       "product_id": "233680273479376896",
+         *       "seller_count": 2,
+         *       "store_count": 2,
+         *       "title": "Trail Runner 2",
+         *       "variant_id": "233680273479376902",
+         *       "vertical_id": "aa"
+         *     }
+         */
+        VariantMarket: {
+            /** Format: int64 */
+            available_offer_count: number;
+            /** @example Northwind */
+            brand: string;
+            /** @example aa-8-8 */
+            category_id: string;
+            /** @example Apparel & Accessories > Shoes > Sneakers */
+            category_path: string;
+            /**
+             * @description Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
+             * @example new
+             */
+            condition: string;
+            country: components["schemas"]["CountryCode"];
+            currency: components["schemas"]["CurrencyCode"];
+            /** Format: int64 */
+            current_offer_count: number;
+            highest_price: components["schemas"]["PriceAmount"] | null;
+            /**
+             * Format: date-time
+             * @example 2026-09-28T08:14:03Z
+             */
+            latest_observed_at: string | null;
+            lowest_price: components["schemas"]["PriceAmount"] | null;
+            /** @description Exact median of eligible Store prices, or null without an eligible offer. */
+            median_price: string | null;
+            /**
+             * @example {
+             *       "color": "Black",
+             *       "size": "10"
+             *     }
+             */
+            options: {
+                [key: string]: string;
+            };
+            price_spread: components["schemas"]["PriceAmount"] | null;
+            /** @example 233680273479376896 */
+            product_id: string;
+            /** Format: int64 */
+            seller_count: number;
+            /** Format: int64 */
+            store_count: number;
+            /** @example Trail Runner 2 */
+            title: string;
+            /** @example 233680273479376902 */
+            variant_id: string;
+            /** @example aa */
+            vertical_id: string;
+        };
+        VariantPage: {
+            /**
+             * Format: int64
+             * @description Rows in the scope: each Variant once per country and currency it is offered in.
+             */
+            count: number;
+            data: components["schemas"]["VariantMarket"][];
+            /**
+             * @description Opaque cursor for the next page; `null` on the final page.
+             * @example eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9
+             */
+            next_cursor: string | null;
+            /**
+             * Format: int64
+             * @description SKUs on their page in the country, or in every country without one, not matched to a
+             *     Variant yet, so in no market; `store_id`, `brand` and `category_id` do not narrow it.
+             */
+            unmatched_sku_count: number;
+        };
         VariantPricePoint: {
             /**
              * Format: date-time
@@ -4230,6 +4612,8 @@ export interface components {
             points: components["schemas"]["VariantPricePoint"][];
             scope: components["schemas"]["VariantHistoryScope"];
         };
+        /** @enum {string} */
+        VariantSort: "default" | "title_asc" | "title_desc" | "lowest_price_asc" | "lowest_price_desc" | "median_price_asc" | "median_price_desc" | "highest_price_asc" | "highest_price_desc" | "store_count_asc" | "store_count_desc" | "observed_asc" | "observed_desc";
         /**
          * @description An HTTPS endpoint that receives the organization's events, signed with
          *     Standard Webhooks.
@@ -4257,7 +4641,11 @@ export interface components {
             event_types?: string[] | null;
             /** @example pn74h2q9x8c3v1m6z5t0r7wbk2f8djsa */
             id: string;
-            /** @example https://hooks.example.com/extralt */
+            /**
+             * @description The URL events are POSTed to. A read-only key reads only its origin,
+             *     followed by `/…`, since a URL can be all that protects an endpoint.
+             * @example https://hooks.example.com/extralt
+             */
             url: string;
         };
         WebhookCreateParams: {
@@ -4303,8 +4691,8 @@ export interface components {
             created_at: string;
             data: components["schemas"]["WebhookTestData"];
             /**
-             * @description `evt_` and an id, also sent as the `webhook-id` header; `POST /v1/webhooks/{id}/test`
-             *     returns it as `event_id`.
+             * @description `evt_` and an id, also sent as the `webhook-id` header;
+             *     `POST /v1/webhooks/{webhook_id}/test` returns it as `event_id`.
              * @example evt_jh71x4q9c2v8m3z6t5r0n9wbf2p7akdq
              */
             id: string;
@@ -4362,7 +4750,7 @@ export type Activity = components['schemas']['Activity'];
 export type ActivityBucket = components['schemas']['ActivityBucket'];
 export type ActivityCounts = components['schemas']['ActivityCounts'];
 export type ActivityEvent = components['schemas']['ActivityEvent'];
-export type ActivityEventList = components['schemas']['ActivityEventList'];
+export type ActivityEventPage = components['schemas']['ActivityEventPage'];
 export type ActivityInterval = components['schemas']['ActivityInterval'];
 export type ActivityKind = components['schemas']['ActivityKind'];
 export type ActivityStore = components['schemas']['ActivityStore'];
@@ -4375,9 +4763,11 @@ export type AssortmentMatchLevel = components['schemas']['AssortmentMatchLevel']
 export type AssortmentMembership = components['schemas']['AssortmentMembership'];
 export type AssortmentOverlapAnalysis = components['schemas']['AssortmentOverlapAnalysis'];
 export type AssortmentOverlapCoverage = components['schemas']['AssortmentOverlapCoverage'];
+export type AssortmentOverlapGroup = components['schemas']['AssortmentOverlapGroup'];
 export type AssortmentOverlapRow = components['schemas']['AssortmentOverlapRow'];
 export type AssortmentOverlapScope = components['schemas']['AssortmentOverlapScope'];
 export type AssortmentOverlapSummary = components['schemas']['AssortmentOverlapSummary'];
+export type AvailabilityChangeGroup = components['schemas']['AvailabilityChangeGroup'];
 export type AvailabilityChangeRow = components['schemas']['AvailabilityChangeRow'];
 export type AvailabilityChangesAnalysis = components['schemas']['AvailabilityChangesAnalysis'];
 export type AvailabilityChangesCoverage = components['schemas']['AvailabilityChangesCoverage'];
@@ -4389,13 +4779,13 @@ export type BrandFilter = components['schemas']['BrandFilter'];
 export type Cadence = components['schemas']['Cadence'];
 export type CadenceUnit = components['schemas']['CadenceUnit'];
 export type CategoryFilter = components['schemas']['CategoryFilter'];
-export type Change = components['schemas']['Change'];
 export type ChangeCount = components['schemas']['ChangeCount'];
 export type ChangeEntity = components['schemas']['ChangeEntity'];
 export type ChangeEvent = components['schemas']['ChangeEvent'];
+export type ChangeGroup = components['schemas']['ChangeGroup'];
+export type ChangeGroupMember = components['schemas']['ChangeGroupMember'];
+export type ChangeGroupPage = components['schemas']['ChangeGroupPage'];
 export type ChangeOffer = components['schemas']['ChangeOffer'];
-export type ChangePage = components['schemas']['ChangePage'];
-export type ChangeWindow = components['schemas']['ChangeWindow'];
 export type CountryCode = components['schemas']['CountryCode'];
 export type CoverageBucket = components['schemas']['CoverageBucket'];
 export type CoverageSummary = components['schemas']['CoverageSummary'];
@@ -4417,9 +4807,6 @@ export type Import = components['schemas']['Import'];
 export type ImportEvent = components['schemas']['ImportEvent'];
 export type ImportStatus = components['schemas']['ImportStatus'];
 export type LanguageCode = components['schemas']['LanguageCode'];
-export type MarketVariant = components['schemas']['MarketVariant'];
-export type MarketVariantPage = components['schemas']['MarketVariantPage'];
-export type MarketVariantSort = components['schemas']['MarketVariantSort'];
 export type ObservedSort = components['schemas']['ObservedSort'];
 export type Offer = components['schemas']['Offer'];
 export type OfferAvailability = components['schemas']['OfferAvailability'];
@@ -4428,6 +4815,7 @@ export type OfferPage = components['schemas']['OfferPage'];
 export type OfferSellerType = components['schemas']['OfferSellerType'];
 export type OfferSeriesLevel = components['schemas']['OfferSeriesLevel'];
 export type OfferStockLevel = components['schemas']['OfferStockLevel'];
+export type OptionDimension = components['schemas']['OptionDimension'];
 export type OwnStore = components['schemas']['OwnStore'];
 export type OwnStoreSource = components['schemas']['OwnStoreSource'];
 export type Pdp = components['schemas']['Pdp'];
@@ -4449,6 +4837,7 @@ export type PdpStoreTaxonomy = components['schemas']['PdpStoreTaxonomy'];
 export type PriceAmount = components['schemas']['PriceAmount'];
 export type PriceMovementDirection = components['schemas']['PriceMovementDirection'];
 export type PriceMovementEvidence = components['schemas']['PriceMovementEvidence'];
+export type PriceMovementGroup = components['schemas']['PriceMovementGroup'];
 export type PriceMovementRow = components['schemas']['PriceMovementRow'];
 export type PriceMovementsAnalysis = components['schemas']['PriceMovementsAnalysis'];
 export type PriceMovementsCoverage = components['schemas']['PriceMovementsCoverage'];
@@ -4458,10 +4847,14 @@ export type PriceMovementsSummary = components['schemas']['PriceMovementsSummary
 export type PricePositionAnalysis = components['schemas']['PricePositionAnalysis'];
 export type PricePositionCoverage = components['schemas']['PricePositionCoverage'];
 export type PricePositionEvidence = components['schemas']['PricePositionEvidence'];
+export type PricePositionGroup = components['schemas']['PricePositionGroup'];
 export type PricePositionRow = components['schemas']['PricePositionRow'];
 export type PricePositionScope = components['schemas']['PricePositionScope'];
 export type PricePositionStoreEvidence = components['schemas']['PricePositionStoreEvidence'];
 export type PricePositionSummary = components['schemas']['PricePositionSummary'];
+export type ProductMarket = components['schemas']['ProductMarket'];
+export type ProductPage = components['schemas']['ProductPage'];
+export type ProductSort = components['schemas']['ProductSort'];
 export type ReviewEvidence = components['schemas']['ReviewEvidence'];
 export type ReviewSignal = components['schemas']['ReviewSignal'];
 export type Run = components['schemas']['Run'];
@@ -4489,8 +4882,11 @@ export type Variant = components['schemas']['Variant'];
 export type VariantHistoryPage = components['schemas']['VariantHistoryPage'];
 export type VariantHistoryPoint = components['schemas']['VariantHistoryPoint'];
 export type VariantHistoryScope = components['schemas']['VariantHistoryScope'];
+export type VariantMarket = components['schemas']['VariantMarket'];
+export type VariantPage = components['schemas']['VariantPage'];
 export type VariantPricePoint = components['schemas']['VariantPricePoint'];
 export type VariantPriceSeries = components['schemas']['VariantPriceSeries'];
+export type VariantSort = components['schemas']['VariantSort'];
 export type Webhook = components['schemas']['Webhook'];
 export type WebhookCreateParams = components['schemas']['WebhookCreateParams'];
 export type WebhookEventType = components['schemas']['WebhookEventType'];
@@ -4625,12 +5021,20 @@ export interface operations {
     list_activity_events: {
         parameters: {
             query: {
+                /**
+                 * @description Opaque forward-only cursor returned as `next_cursor`, carrying the first page's window;
+                 *     keep `from`, the kind and the Store unchanged.
+                 */
+                cursor?: string;
                 /** @description Window start. The window spans at most 90 days. */
                 from: string;
                 kind: components["schemas"]["ActivityKind"];
                 limit?: number;
                 store_id?: string;
-                /** @description Exclusive window end; defaults to the request time. */
+                /**
+                 * @description Exclusive window end; defaults to the request time. A later page reads the first page's
+                 *     window: omit `to` or pass the same.
+                 */
                 to?: string;
             };
             header?: never;
@@ -4647,10 +5051,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ActivityEventList"];
+                    "application/json": components["schemas"]["ActivityEventPage"];
                 };
             };
-            /** @description Invalid window, kind, Store or limit */
+            /** @description Invalid window, kind, Store, limit or cursor */
             400: {
                 headers: {
                     /** @description Request identifier, also returned as error.request_id; include it when contacting support */
@@ -4751,12 +5155,17 @@ export interface operations {
                 category_id?: string;
                 comparison_store_id: string;
                 country: components["schemas"]["CountryCode"];
+                /** @description Most groups returned; defaults to 100. */
                 limit?: number;
                 /**
                  * @description Days a Listing's latest observation may trail the newest one in its Store before it
                  *     leaves this Analysis as stale; defaults to 30. Staleness is eligibility, never removal.
                  */
                 max_staleness_days?: number;
+                /**
+                 * @description The Store compared from, by its id: the organization's own Store (`own` set on the
+                 *     Store) when one is marked in the country.
+                 */
                 reference_store_id: string;
             };
             header?: never;
@@ -4882,6 +5291,7 @@ export interface operations {
                  *     report net change since this start.
                  */
                 from: string;
+                /** @description Most groups returned; defaults to 100. */
                 limit?: number;
                 store_id?: string;
             };
@@ -5009,6 +5419,7 @@ export interface operations {
                  *     report net change since this start.
                  */
                 from: string;
+                /** @description Most groups returned; defaults to 100. */
                 limit?: number;
                 sort?: components["schemas"]["PriceMovementSort"];
                 store_id?: string;
@@ -5132,13 +5543,17 @@ export interface operations {
                 condition?: components["schemas"]["OfferCondition"];
                 country: components["schemas"]["CountryCode"];
                 currency: components["schemas"]["CurrencyCode"];
-                /** @description Most evidence rows returned; defaults to 100. */
+                /** @description Most groups returned; defaults to 100. */
                 limit?: number;
                 /**
                  * @description Days a Listing's latest observation may trail the newest one in its Store before it
                  *     leaves this Analysis as stale; defaults to 30. Staleness is eligibility, never removal.
                  */
                 max_staleness_days?: number;
+                /**
+                 * @description The Store compared from, by its id: the organization's own Store (`own` set on the
+                 *     Store) when one is marked in the country.
+                 */
                 reference_store_id: string;
             };
             header?: never;
@@ -5254,12 +5669,16 @@ export interface operations {
     };
     list_changes: {
         parameters: {
-            query: {
+            query?: {
                 /** @description Matches offer Changes only, which have a market. */
                 condition?: components["schemas"]["OfferCondition"];
                 /** @description The Store's country. */
                 country?: components["schemas"]["CountryCode"];
                 currency?: components["schemas"]["CurrencyCode"];
+                /**
+                 * @description Opaque forward-only cursor returned as `next_cursor`, carrying the first page's range;
+                 *     keep the source, the filters and the sort unchanged.
+                 */
                 cursor?: string;
                 /** @description Listing, SKU or offer Changes only. */
                 entity?: components["schemas"]["ChangeEntity"];
@@ -5275,25 +5694,40 @@ export interface operations {
                  */
                 exclude_added?: boolean;
                 /**
+                 * @description Inclusive start of the range, which spans at most 30 days. Required unless `run_id` or
+                 *     `import_id` is given; then it defaults to the Run's or Import's first observation.
+                 */
+                from?: string;
+                /** @description Only the Changes this Import's records observed, every kind of them. */
+                import_id?: string;
+                /**
                  * @description Also returns implied Changes: those its Listing's, or for an offer its SKU's, same
                  *     Change in the same read or check stands for, such as the SKU and offer additions of a
                  *     Listing first seen. Left out by default, so each addition, removal or return counts
                  *     once, at the level it happened.
                  */
                 include_implied?: boolean;
-                /** @description Evidence rows per page. */
+                /** @description Groups per page. */
                 limit?: number;
                 listing_id?: string;
                 /** @description The Changes of the SKUs matching assigns to this Product now, and of their Listings. */
                 product_id?: string;
+                /**
+                 * @description Only the Changes this Run's reads and checks observed, every kind of them. Pass at most
+                 *     one of `run_id` and `import_id`.
+                 */
+                run_id?: string;
                 sort?: components["schemas"]["ObservedSort"];
                 store_id?: string;
                 summary_only?: boolean;
-                /** @description Exclusive window end; defaults to now. Keep it fixed when paging. */
+                /**
+                 * @description Exclusive end of the range; defaults to the request time, or with `run_id` or
+                 *     `import_id` and no `from`, to just after the Run's or Import's last observation. A later
+                 *     page reads the first page's range: omit `from` and `to` or pass the same.
+                 */
                 to?: string;
                 /** @description The Changes of the SKUs matching assigns to this Variant now, and of their Listings. */
                 variant_id?: string;
-                window: components["schemas"]["ChangeWindow"];
             };
             header?: never;
             path?: never;
@@ -5301,7 +5735,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Observed-time browse view of semantic Changes. A Change keeps its observation time, so re-read overlapping windows and deduplicate by id; Changes are never retracted */
+            /** @description Observed-time browse view of semantic Changes, grouped by observation. A Change keeps its observation time, so re-read overlapping windows and deduplicate Changes by id; Changes are never retracted */
             200: {
                 headers: {
                     /** @description Request identifier, also returned as error.request_id; include it when contacting support */
@@ -5309,10 +5743,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChangePage"];
+                    "application/json": components["schemas"]["ChangeGroupPage"];
                 };
             };
-            /** @description Invalid window, filter, limit, or cursor */
+            /** @description Invalid range, filter, limit, or cursor; a range longer than 30 days; `from` missing without `run_id` or `import_id`; or both `run_id` and `import_id` */
             400: {
                 headers: {
                     /** @description Request identifier, also returned as error.request_id; include it when contacting support */
@@ -5791,7 +6225,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Import ID */
-                id: string;
+                import_id: string;
             };
             cookie?: never;
         };
@@ -5845,153 +6279,6 @@ export interface operations {
             };
             /** @description Not found */
             404: {
-                headers: {
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The organization rate limit was exceeded */
-            429: {
-                headers: {
-                    /** @description Seconds to wait before retrying, when the server can calculate the delay */
-                    "Retry-After"?: number;
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description A required upstream service is unavailable */
-            503: {
-                headers: {
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request exceeded the server time limit */
-            504: {
-                headers: {
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    list_market_variants: {
-        parameters: {
-            query?: {
-                /**
-                 * @description Only the Variants of this brand. Without `variant_id`, pass it, `category_id` or
-                 *     `store_id` with `country`.
-                 */
-                brand?: string;
-                /**
-                 * @description Only the Variants of this category. Without `variant_id`, pass it, `brand` or `store_id`
-                 *     with `country`.
-                 */
-                category_id?: string;
-                /** @description Exact physical condition to compare; defaults to new. */
-                condition?: components["schemas"]["OfferCondition"];
-                /**
-                 * @description Only the markets of this country. Required without `variant_id`, with at least one of
-                 *     `category_id`, `brand` and `store_id`.
-                 */
-                country?: components["schemas"]["CountryCode"];
-                /** @description Opaque forward-only cursor returned as `next_cursor`; keep every filter and sort unchanged. */
-                cursor?: string;
-                limit?: number;
-                sort?: components["schemas"]["MarketVariantSort"];
-                /**
-                 * @description Keeps the markets in which this Store has a current offer of the condition, whatever its
-                 *     availability; their prices and counts still cover every Store of the country. Without
-                 *     `variant_id`, pass it, `category_id` or `brand` with `country`.
-                 */
-                store_id?: string;
-                /**
-                 * @description Only this Variant's markets, in every country and currency the other filters leave.
-                 *     Enough on its own; greater than 0.
-                 */
-                variant_id?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Current market state grouped by variant */
-            200: {
-                headers: {
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarketVariantPage"];
-                };
-            };
-            /** @description Invalid scope, limit, or cursor */
-            400: {
-                headers: {
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    /** @description The Bearer authentication challenge */
-                    "WWW-Authenticate"?: string;
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The credential or organization lacks access to this operation */
-            403: {
-                headers: {
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description scope_too_large: the scope exceeds a query budget; narrow the country, Store, category, brand or time window */
-            422: {
                 headers: {
                     /** @description Request identifier, also returned as error.request_id; include it when contacting support */
                     "x-request-id"?: string;
@@ -6182,7 +6469,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description PDP id */
-                id: string;
+                pdp_id: string;
             };
             cookie?: never;
         };
@@ -6299,7 +6586,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description PDP id */
-                id: string;
+                pdp_id: string;
             };
             cookie?: never;
         };
@@ -6415,10 +6702,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description PDP id */
-                id: string;
                 /** @description Body name, such as `page` */
                 name: string;
+                /** @description PDP id */
+                pdp_id: string;
             };
             cookie?: never;
         };
@@ -6703,6 +6990,154 @@ export interface operations {
             };
             /** @description The credential or organization lacks access to this operation */
             403: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The organization rate limit was exceeded */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying, when the server can calculate the delay */
+                    "Retry-After"?: number;
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A required upstream service is unavailable */
+            503: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request exceeded the server time limit */
+            504: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_products: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only the Products of this brand. Without `product_id`, pass it, `category_id` or
+                 *     `store_id` with `country`.
+                 */
+                brand?: string;
+                /**
+                 * @description Only the Products of this category. Without `product_id`, pass it, `brand` or
+                 *     `store_id` with `country`.
+                 */
+                category_id?: string;
+                /** @description Exact physical condition to compare; defaults to new. */
+                condition?: components["schemas"]["OfferCondition"];
+                /**
+                 * @description Only the markets of this country. Required without `product_id`, with at least one of
+                 *     `category_id`, `brand` and `store_id`.
+                 */
+                country?: components["schemas"]["CountryCode"];
+                /** @description Opaque forward-only cursor returned as `next_cursor`; keep every filter and sort unchanged. */
+                cursor?: string;
+                limit?: number;
+                /**
+                 * @description Only this Product's markets, in every country and currency the other filters leave.
+                 *     Enough on its own; greater than 0.
+                 */
+                product_id?: string;
+                sort?: components["schemas"]["ProductSort"];
+                /**
+                 * @description Keeps the Variants this Store has a current offer of the condition for, whatever its
+                 *     availability, and the Products they belong to; prices and counts still cover every
+                 *     Store of the country. Without `product_id`, pass it, `category_id` or `brand` with
+                 *     `country`.
+                 */
+                store_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current market state, one row per Product, country and currency */
+            200: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductPage"];
+                };
+            };
+            /** @description Invalid scope, limit, or cursor */
+            400: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    /** @description The Bearer authentication challenge */
+                    "WWW-Authenticate"?: string;
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The credential or organization lacks access to this operation */
+            403: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description scope_too_large: the scope exceeds a query budget; narrow the country, Store, category, brand or time window */
+            422: {
                 headers: {
                     /** @description Request identifier, also returned as error.request_id; include it when contacting support */
                     "x-request-id"?: string;
@@ -7054,7 +7489,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Run ID */
-                id: string;
+                run_id: string;
             };
             cookie?: never;
         };
@@ -7174,7 +7609,7 @@ export interface operations {
             };
             path: {
                 /** @description Run ID */
-                id: string;
+                run_id: string;
             };
             cookie?: never;
         };
@@ -7350,7 +7785,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Run ID */
-                id: string;
+                run_id: string;
             };
             cookie?: never;
         };
@@ -7750,7 +8185,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Schedule ID */
-                id: string;
+                schedule_id: string;
             };
             cookie?: never;
         };
@@ -7867,7 +8302,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Schedule ID */
-                id: string;
+                schedule_id: string;
             };
             cookie?: never;
         };
@@ -7993,7 +8428,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Schedule ID */
-                id: string;
+                schedule_id: string;
             };
             cookie?: never;
         };
@@ -8169,7 +8604,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Schedule ID */
-                id: string;
+                schedule_id: string;
             };
             cookie?: never;
         };
@@ -8286,7 +8721,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Schedule ID */
-                id: string;
+                schedule_id: string;
             };
             cookie?: never;
         };
@@ -9278,6 +9713,153 @@ export interface operations {
             };
         };
     };
+    list_variants: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only the Variants of this brand. Without `product_id`, pass it, `category_id` or
+                 *     `store_id` with `country`.
+                 */
+                brand?: string;
+                /**
+                 * @description Only the Variants of this category. Without `product_id`, pass it, `brand` or
+                 *     `store_id` with `country`.
+                 */
+                category_id?: string;
+                /** @description Exact physical condition to compare; defaults to new. */
+                condition?: components["schemas"]["OfferCondition"];
+                /**
+                 * @description Only the markets of this country. Required without `product_id`, with at least one of
+                 *     `category_id`, `brand` and `store_id`.
+                 */
+                country?: components["schemas"]["CountryCode"];
+                /** @description Opaque forward-only cursor returned as `next_cursor`; keep every filter and sort unchanged. */
+                cursor?: string;
+                limit?: number;
+                /**
+                 * @description Only this Product's Variants' markets, in every country and currency the other filters
+                 *     leave. Enough on its own; greater than 0.
+                 */
+                product_id?: string;
+                sort?: components["schemas"]["VariantSort"];
+                /**
+                 * @description Keeps the markets in which this Store has a current offer of the condition, whatever its
+                 *     availability; their prices and counts still cover every Store of the country. Without
+                 *     `product_id`, pass it, `category_id` or `brand` with `country`.
+                 */
+                store_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current market state, one row per Variant, country and currency */
+            200: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantPage"];
+                };
+            };
+            /** @description Invalid scope, limit, or cursor */
+            400: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    /** @description The Bearer authentication challenge */
+                    "WWW-Authenticate"?: string;
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The credential or organization lacks access to this operation */
+            403: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description scope_too_large: the scope exceeds a query budget; narrow the country, Store, category, brand or time window */
+            422: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The organization rate limit was exceeded */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying, when the server can calculate the delay */
+                    "Retry-After"?: number;
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A required upstream service is unavailable */
+            503: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request exceeded the server time limit */
+            504: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_variant: {
         parameters: {
             query?: never;
@@ -10058,7 +10640,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Webhook ID */
-                id: string;
+                webhook_id: string;
             };
             cookie?: never;
         };
@@ -10175,7 +10757,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Webhook ID */
-                id: string;
+                webhook_id: string;
             };
             cookie?: never;
         };
@@ -10290,7 +10872,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Webhook ID */
-                id: string;
+                webhook_id: string;
             };
             cookie?: never;
         };

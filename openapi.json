@@ -393,10 +393,10 @@
         ],
         "type": "object"
       },
-      "ActivityEventList": {
+      "ActivityEventPage": {
         "properties": {
           "data": {
-            "description": "Price kinds by the size of the change, the others newest first. The Changes feed pages\nthrough every event.",
+            "description": "Price kinds by the size of the change, the others newest first.",
             "items": {
               "$ref": "#/components/schemas/ActivityEvent"
             },
@@ -424,6 +424,16 @@
               "listing_removed"
             ]
           },
+          "next_cursor": {
+            "description": "Opaque cursor for the next page; `null` on the final page.",
+            "examples": [
+              "eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "to": {
             "examples": [
               "2026-09-28T08:14:03Z"
@@ -436,7 +446,8 @@
           "from",
           "to",
           "kind",
-          "data"
+          "data",
+          "next_cursor"
         ],
         "type": "object"
       },
@@ -629,9 +640,9 @@
             "$ref": "#/components/schemas/AssortmentOverlapCoverage"
           },
           "data": {
-            "description": "At most `limit` rows of evidence, sorted; the summary and coverage span the whole scope.",
+            "description": "At most `limit` groups of evidence, sorted as their rows, ties by their first Variant;\nthe summary and coverage span the whole scope.",
             "items": {
-              "$ref": "#/components/schemas/AssortmentOverlapRow"
+              "$ref": "#/components/schemas/AssortmentOverlapGroup"
             },
             "type": "array"
           },
@@ -722,6 +733,53 @@
           "unmatched_sku_count",
           "reference_variant_count",
           "comparison_variant_count"
+        ],
+        "type": "object"
+      },
+      "AssortmentOverlapGroup": {
+        "description": "Rows of assortment overlap that one Product gives with the same result, as one: its\nVariants with the same membership and Listing counts.",
+        "properties": {
+          "count": {
+            "description": "Rows in the group; `members` lists the first 1,000.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "members": {
+            "description": "The group's rows in the answer's order, then by id.",
+            "items": {
+              "$ref": "#/components/schemas/AssortmentOverlapRow"
+            },
+            "type": "array"
+          },
+          "options_shared": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The option keys every member states, with the one value they all state.",
+            "examples": [
+              {
+                "color": "Black"
+              }
+            ],
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "options_varying": {
+            "description": "The option keys whose values differ between members, or that some members do not\nstate.",
+            "items": {
+              "$ref": "#/components/schemas/OptionDimension"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "options_shared",
+          "options_varying",
+          "members"
         ],
         "type": "object"
       },
@@ -923,6 +981,53 @@
           "reference_coverage",
           "comparison_coverage",
           "jaccard_similarity"
+        ],
+        "type": "object"
+      },
+      "AvailabilityChangeGroup": {
+        "description": "Availability changes that differ only in their options, as one: a Store's and seller's\nseries of one Product, or of one Listing while unmatched, with the same previous state,\ncurrent state and transition.",
+        "properties": {
+          "count": {
+            "description": "Rows in the group; `members` lists the first 1,000.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "members": {
+            "description": "The group's rows in the answer's order, then by id.",
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityChangeRow"
+            },
+            "type": "array"
+          },
+          "options_shared": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The option keys every member states, with the one value they all state.",
+            "examples": [
+              {
+                "color": "Black"
+              }
+            ],
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "options_varying": {
+            "description": "The option keys whose values differ between members, or that some members do not\nstate.",
+            "items": {
+              "$ref": "#/components/schemas/OptionDimension"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "options_shared",
+          "options_varying",
+          "members"
         ],
         "type": "object"
       },
@@ -1131,9 +1236,9 @@
             "$ref": "#/components/schemas/AvailabilityChangesCoverage"
           },
           "data": {
-            "description": "At most `limit` rows of evidence, sorted; the summary and coverage span the whole scope.",
+            "description": "At most `limit` groups of evidence, newest observation of the group first, ties by\ntheir first series; the summary and coverage span the whole scope.",
             "items": {
-              "$ref": "#/components/schemas/AvailabilityChangeRow"
+              "$ref": "#/components/schemas/AvailabilityChangeGroup"
             },
             "type": "array"
           },
@@ -1648,7 +1753,363 @@
         },
         "type": "object"
       },
-      "Change": {
+      "ChangeCount": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "entity": {
+            "description": "What a Change is about: a Listing (a store product page), one of its SKUs (a\nconfiguration), or one offer series of a SKU (a seller, currency and condition).\n\nKnown values: `listing`, `sku`, `offer`. Others may be added.",
+            "examples": [
+              "offer"
+            ],
+            "type": "string",
+            "x-extensible-enum": [
+              "listing",
+              "sku",
+              "offer"
+            ]
+          },
+          "event": {
+            "description": "Known values: `added`, `removed`, `reappeared`, `price_changed`, `compare_at_price_changed`, `availability_changed`, `content_changed`. Others may be added.",
+            "examples": [
+              "price_changed"
+            ],
+            "type": "string",
+            "x-extensible-enum": [
+              "added",
+              "removed",
+              "reappeared",
+              "price_changed",
+              "compare_at_price_changed",
+              "availability_changed",
+              "content_changed"
+            ]
+          }
+        },
+        "required": [
+          "entity",
+          "event",
+          "count"
+        ],
+        "type": "object"
+      },
+      "ChangeEntity": {
+        "description": "What a Change is about: a Listing (a store product page), one of its SKUs (a\nconfiguration), or one offer series of a SKU (a seller, currency and condition).",
+        "enum": [
+          "listing",
+          "sku",
+          "offer"
+        ],
+        "examples": [
+          "offer"
+        ],
+        "type": "string"
+      },
+      "ChangeEvent": {
+        "enum": [
+          "added",
+          "removed",
+          "reappeared",
+          "price_changed",
+          "compare_at_price_changed",
+          "availability_changed",
+          "content_changed"
+        ],
+        "examples": [
+          "price_changed"
+        ],
+        "type": "string"
+      },
+      "ChangeGroup": {
+        "description": "The Changes one read or check observed on a Listing that share an entity, an event and,\nfor offers, the market: a page's price moving for several sizes is one group.",
+        "examples": [
+          {
+            "brand": "Northwind",
+            "check_id": null,
+            "condition": "new",
+            "count": 1,
+            "country": "US",
+            "currency": "USD",
+            "entity": "offer",
+            "event": "price_changed",
+            "image": "https://cdn.example-store.com/images/trail-runner-2-black.jpg",
+            "listing_id": "1780130042449153771",
+            "members": [
+              {
+                "after": {},
+                "after_availability": "available",
+                "after_offer": {
+                  "compare_at_price": "149.99",
+                  "observed_at": "2026-09-28T08:14:03Z",
+                  "pdp_id": "234070802181193728",
+                  "seller_key": "example-store.com-US",
+                  "stock_level": "normal"
+                },
+                "after_price": "119.99",
+                "before": {},
+                "before_availability": "available",
+                "before_offer": {
+                  "compare_at_price": "149.99",
+                  "observed_at": "2026-09-21T08:12:47Z",
+                  "pdp_id": "233950211874304000",
+                  "seller_key": "example-store.com-US",
+                  "stock_level": "normal"
+                },
+                "before_price": "129.99",
+                "detected_at": "2026-09-28T08:15:10Z",
+                "fields": [],
+                "id": "5902113478820146533",
+                "implied": false,
+                "options": {
+                  "color": "Black",
+                  "size": "10"
+                },
+                "product_id": "233680273479376896",
+                "seller": "Example Store",
+                "seller_key": "example-store.com-US",
+                "sku_id": "6718083383825458800",
+                "variant_id": "233680273479376902"
+              }
+            ],
+            "observation_id": "8130567201457302311",
+            "observed_at": "2026-09-28T08:14:03Z",
+            "options_shared": {
+              "color": "Black",
+              "size": "10"
+            },
+            "options_varying": [],
+            "pdp_id": "234070802181193728",
+            "run_id": "kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje",
+            "store_host": "www.example-store.com",
+            "store_id": "example-store.com-US",
+            "title": "Trail Runner 2",
+            "url": "https://www.example-store.com/products/trail-runner-2"
+          }
+        ],
+        "properties": {
+          "brand": {
+            "examples": [
+              "Northwind"
+            ],
+            "type": "string"
+          },
+          "check_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "condition": {
+            "oneOf": [
+              {
+                "description": "Condition of an offer group; null otherwise.\n\nKnown values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.",
+                "examples": [
+                  "new"
+                ],
+                "type": "string",
+                "x-extensible-enum": [
+                  "unknown",
+                  "new",
+                  "used",
+                  "refurbished",
+                  "like_new",
+                  "very_good",
+                  "good",
+                  "acceptable"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "count": {
+            "description": "Changes in the group; `members` lists the first 1,000 by id.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "country": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CountryCode",
+                "description": "The Store's country."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyCode",
+                "description": "Currency of an offer group; null otherwise."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entity": {
+            "description": "What a Change is about: a Listing (a store product page), one of its SKUs (a\nconfiguration), or one offer series of a SKU (a seller, currency and condition).\n\nKnown values: `listing`, `sku`, `offer`. Others may be added.",
+            "examples": [
+              "offer"
+            ],
+            "type": "string",
+            "x-extensible-enum": [
+              "listing",
+              "sku",
+              "offer"
+            ]
+          },
+          "event": {
+            "description": "Known values: `added`, `removed`, `reappeared`, `price_changed`, `compare_at_price_changed`, `availability_changed`, `content_changed`. Others may be added.",
+            "examples": [
+              "price_changed"
+            ],
+            "type": "string",
+            "x-extensible-enum": [
+              "added",
+              "removed",
+              "reappeared",
+              "price_changed",
+              "compare_at_price_changed",
+              "availability_changed",
+              "content_changed"
+            ]
+          },
+          "image": {
+            "description": "The image the row shows: the first image every member SKU lists when they all list\nthe same one, else the Listing's first image; null when neither has one. A Listing\ngroup takes the Listing's first image.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "listing_id": {
+            "examples": [
+              "1780130042449153771"
+            ],
+            "type": "string"
+          },
+          "members": {
+            "description": "The group's Changes by id.",
+            "items": {
+              "$ref": "#/components/schemas/ChangeGroupMember"
+            },
+            "type": "array"
+          },
+          "observation_id": {
+            "description": "The read or check the Changes were observed in.",
+            "examples": [
+              "8130567201457302311"
+            ],
+            "type": "string"
+          },
+          "observed_at": {
+            "examples": [
+              "2026-09-28T08:14:03Z"
+            ],
+            "format": "date-time",
+            "type": "string"
+          },
+          "options_shared": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The option keys every member states, with the one value they all state.",
+            "examples": [
+              {
+                "color": "Black"
+              }
+            ],
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "options_varying": {
+            "description": "The option keys whose values differ between members, or that some members do not\nstate.",
+            "items": {
+              "$ref": "#/components/schemas/OptionDimension"
+            },
+            "type": "array"
+          },
+          "pdp_id": {
+            "examples": [
+              "234070802181193728"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "run_id": {
+            "description": "The Run the Changes were observed in; empty when an Import observed them.",
+            "examples": [
+              "kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"
+            ],
+            "type": "string"
+          },
+          "store_host": {
+            "examples": [
+              "www.example-store.com"
+            ],
+            "type": "string"
+          },
+          "store_id": {
+            "examples": [
+              "example-store.com-US"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "The Listing's current English title, brand and URL.",
+            "examples": [
+              "Trail Runner 2"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "examples": [
+              "https://www.example-store.com/products/trail-runner-2"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "observed_at",
+          "entity",
+          "event",
+          "title",
+          "brand",
+          "url",
+          "image",
+          "store_host",
+          "store_id",
+          "country",
+          "listing_id",
+          "observation_id",
+          "pdp_id",
+          "check_id",
+          "run_id",
+          "currency",
+          "condition",
+          "count",
+          "options_shared",
+          "options_varying",
+          "members"
+        ],
+        "type": "object"
+      },
+      "ChangeGroupMember": {
+        "description": "One Change of a group. A Listing group has one member, without a SKU.",
         "examples": [
           {
             "after": {},
@@ -1671,34 +2132,18 @@
               "stock_level": "normal"
             },
             "before_price": "129.99",
-            "brand": "Northwind",
-            "check_id": null,
-            "condition": "new",
-            "country": "US",
-            "currency": "USD",
             "detected_at": "2026-09-28T08:15:10Z",
-            "entity": "offer",
-            "event": "price_changed",
             "fields": [],
             "id": "5902113478820146533",
             "implied": false,
-            "listing_id": "1780130042449153771",
-            "observation_id": "8130567201457302311",
-            "observed_at": "2026-09-28T08:14:03Z",
             "options": {
               "color": "Black",
               "size": "10"
             },
-            "pdp_id": "234070802181193728",
             "product_id": "233680273479376896",
-            "run_id": "kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje",
             "seller": "Example Store",
             "seller_key": "example-store.com-US",
             "sku_id": "6718083383825458800",
-            "store_host": "www.example-store.com",
-            "store_id": "example-store.com-US",
-            "title": "Trail Runner 2",
-            "url": "https://www.example-store.com/products/trail-runner-2",
             "variant_id": "233680273479376902"
           }
         ],
@@ -1783,64 +2228,6 @@
               }
             ]
           },
-          "brand": {
-            "examples": [
-              "Northwind"
-            ],
-            "type": "string"
-          },
-          "check_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "condition": {
-            "oneOf": [
-              {
-                "description": "Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.",
-                "examples": [
-                  "new"
-                ],
-                "type": "string",
-                "x-extensible-enum": [
-                  "unknown",
-                  "new",
-                  "used",
-                  "refurbished",
-                  "like_new",
-                  "very_good",
-                  "good",
-                  "acceptable"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "country": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CountryCode",
-                "description": "The Store's country."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "currency": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyCode",
-                "description": "Currency of an offer Change; null otherwise."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "detected_at": {
             "description": "When the producer wrote it; `observed_at` defines the window.",
             "examples": [
@@ -1848,34 +2235,6 @@
             ],
             "format": "date-time",
             "type": "string"
-          },
-          "entity": {
-            "description": "What a Change is about: a Listing (a store product page), one of its SKUs (a\nconfiguration), or one offer series of a SKU (a seller, currency and condition).\n\nKnown values: `listing`, `sku`, `offer`. Others may be added.",
-            "examples": [
-              "offer"
-            ],
-            "type": "string",
-            "x-extensible-enum": [
-              "listing",
-              "sku",
-              "offer"
-            ]
-          },
-          "event": {
-            "description": "Known values: `added`, `removed`, `reappeared`, `price_changed`, `compare_at_price_changed`, `availability_changed`, `content_changed`. Others may be added.",
-            "examples": [
-              "price_changed"
-            ],
-            "type": "string",
-            "x-extensible-enum": [
-              "added",
-              "removed",
-              "reappeared",
-              "price_changed",
-              "compare_at_price_changed",
-              "availability_changed",
-              "content_changed"
-            ]
           },
           "fields": {
             "description": "The content columns a content Change edited: the Listing's (`title`, `description`,\n`images`, `options`...) or the SKU's (`images`, `gtin`, `options`...). Empty otherwise.",
@@ -1888,33 +2247,14 @@
             "type": "string"
           },
           "implied": {
-            "description": "Its Listing's, or for an offer its SKU's, same Change in the same read or check\nstands for it. Always false unless `include_implied` asked for implied Changes.",
+            "description": "Its Listing's, or for an offer its SKU's, same Change in the same read or check stands\nfor it. Always false unless `include_implied` asked for implied Changes.",
             "type": "boolean"
-          },
-          "listing_id": {
-            "examples": [
-              "1780130042449153771"
-            ],
-            "type": "string"
-          },
-          "observation_id": {
-            "description": "The read or check the Change was observed in.",
-            "examples": [
-              "8130567201457302311"
-            ],
-            "type": "string"
-          },
-          "observed_at": {
-            "examples": [
-              "2026-09-28T08:14:03Z"
-            ],
-            "format": "date-time",
-            "type": "string"
           },
           "options": {
             "additionalProperties": {
               "type": "string"
             },
+            "description": "The SKU's options as its page states them; empty for a Listing Change.",
             "examples": [
               {
                 "color": "Black",
@@ -1926,15 +2266,6 @@
             },
             "type": "object"
           },
-          "pdp_id": {
-            "examples": [
-              "234070802181193728"
-            ],
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "product_id": {
             "description": "The SKU's current Product; null for a Listing Change and until matching has matched\nthe SKU.",
             "examples": [
@@ -1944,13 +2275,6 @@
               "string",
               "null"
             ]
-          },
-          "run_id": {
-            "description": "The Run the Change was observed in; empty when an Import observed it.",
-            "examples": [
-              "kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"
-            ],
-            "type": "string"
           },
           "seller": {
             "description": "The offer's seller as observed; empty for a Listing or SKU Change.",
@@ -1973,34 +2297,6 @@
               "null"
             ]
           },
-          "store_host": {
-            "examples": [
-              "www.example-store.com"
-            ],
-            "type": "string"
-          },
-          "store_id": {
-            "examples": [
-              "example-store.com-US"
-            ],
-            "type": "string"
-          },
-          "title": {
-            "description": "Current display information; observation-time evidence stays in the offers.",
-            "examples": [
-              "Trail Runner 2"
-            ],
-            "type": "string"
-          },
-          "url": {
-            "examples": [
-              "https://www.example-store.com/products/trail-runner-2"
-            ],
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "variant_id": {
             "description": "The SKU's current Variant; null for a Listing Change and until matching has matched\nthe SKU.",
             "examples": [
@@ -2014,31 +2310,15 @@
         },
         "required": [
           "id",
-          "entity",
-          "event",
           "implied",
-          "title",
-          "brand",
-          "options",
-          "url",
-          "seller",
-          "store_host",
-          "run_id",
-          "observed_at",
-          "before_offer",
-          "after_offer",
-          "observation_id",
-          "pdp_id",
-          "check_id",
+          "sku_id",
           "product_id",
           "variant_id",
-          "listing_id",
-          "sku_id",
-          "store_id",
+          "options",
+          "seller",
           "seller_key",
-          "country",
-          "currency",
-          "condition",
+          "before_offer",
+          "after_offer",
           "before_price",
           "after_price",
           "before_availability",
@@ -2050,75 +2330,79 @@
         ],
         "type": "object"
       },
-      "ChangeCount": {
+      "ChangeGroupPage": {
+        "description": "The Changes of a range grouped by observation: one group per read or check of a Listing,\nentity, event and, for offers, market.",
         "properties": {
-          "count": {
+          "change_count": {
+            "description": "Changes in the range under the filters, exact.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
           },
-          "entity": {
-            "description": "What a Change is about: a Listing (a store product page), one of its SKUs (a\nconfiguration), or one offer series of a SKU (a seller, currency and condition).\n\nKnown values: `listing`, `sku`, `offer`. Others may be added.",
+          "count": {
+            "description": "Groups in the range under the filters, the rows `data` pages through: exact up to\n131,072, an estimate above.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "countries": {
+            "description": "Countries with visible Changes in this organization's range, independent of filters and\npagination.",
+            "items": {
+              "$ref": "#/components/schemas/CountryCode"
+            },
+            "type": "array"
+          },
+          "data": {
+            "description": "At most `limit` groups, each whole.",
+            "items": {
+              "$ref": "#/components/schemas/ChangeGroup"
+            },
+            "type": "array"
+          },
+          "from": {
+            "description": "The range read: `from` and `to` as given, or as they defaulted.",
             "examples": [
-              "offer"
+              "2026-09-28T08:14:03Z"
             ],
-            "type": "string",
-            "x-extensible-enum": [
-              "listing",
-              "sku",
-              "offer"
+            "format": "date-time",
+            "type": "string"
+          },
+          "next_cursor": {
+            "description": "Opaque cursor for the next page; `null` on the final page.",
+            "examples": [
+              "eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"
+            ],
+            "type": [
+              "string",
+              "null"
             ]
           },
-          "event": {
-            "description": "Known values: `added`, `removed`, `reappeared`, `price_changed`, `compare_at_price_changed`, `availability_changed`, `content_changed`. Others may be added.",
+          "summary": {
+            "description": "Changes by entity and event under the filters.",
+            "items": {
+              "$ref": "#/components/schemas/ChangeCount"
+            },
+            "type": "array"
+          },
+          "to": {
             "examples": [
-              "price_changed"
+              "2026-09-28T08:14:03Z"
             ],
-            "type": "string",
-            "x-extensible-enum": [
-              "added",
-              "removed",
-              "reappeared",
-              "price_changed",
-              "compare_at_price_changed",
-              "availability_changed",
-              "content_changed"
-            ]
+            "format": "date-time",
+            "type": "string"
           }
         },
         "required": [
-          "entity",
-          "event",
-          "count"
+          "from",
+          "to",
+          "data",
+          "summary",
+          "countries",
+          "count",
+          "change_count",
+          "next_cursor"
         ],
         "type": "object"
-      },
-      "ChangeEntity": {
-        "description": "What a Change is about: a Listing (a store product page), one of its SKUs (a\nconfiguration), or one offer series of a SKU (a seller, currency and condition).",
-        "enum": [
-          "listing",
-          "sku",
-          "offer"
-        ],
-        "examples": [
-          "offer"
-        ],
-        "type": "string"
-      },
-      "ChangeEvent": {
-        "enum": [
-          "added",
-          "removed",
-          "reappeared",
-          "price_changed",
-          "compare_at_price_changed",
-          "availability_changed",
-          "content_changed"
-        ],
-        "examples": [
-          "price_changed"
-        ],
-        "type": "string"
       },
       "ChangeOffer": {
         "description": "The offer behind one side of an offer Change: the read that observed it. Price and\navailability are the Change's typed fields.",
@@ -2165,86 +2449,6 @@
         ],
         "type": "object"
       },
-      "ChangePage": {
-        "properties": {
-          "count": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "countries": {
-            "description": "Countries with visible Changes in this organization's time window, independent of filters and pagination.",
-            "items": {
-              "$ref": "#/components/schemas/CountryCode"
-            },
-            "type": "array"
-          },
-          "data": {
-            "items": {
-              "$ref": "#/components/schemas/Change"
-            },
-            "type": "array"
-          },
-          "next_cursor": {
-            "description": "Opaque cursor for the next page; `null` on the final page.",
-            "examples": [
-              "eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"
-            ],
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "summary": {
-            "items": {
-              "$ref": "#/components/schemas/ChangeCount"
-            },
-            "type": "array"
-          },
-          "to": {
-            "examples": [
-              "2026-09-28T08:14:03Z"
-            ],
-            "format": "date-time",
-            "type": "string"
-          },
-          "window": {
-            "description": "Known values: `1h`, `1d`, `1w`, `1m`. Others may be added.",
-            "examples": [
-              "1w"
-            ],
-            "type": "string",
-            "x-extensible-enum": [
-              "1h",
-              "1d",
-              "1w",
-              "1m"
-            ]
-          }
-        },
-        "required": [
-          "window",
-          "to",
-          "data",
-          "summary",
-          "countries",
-          "count",
-          "next_cursor"
-        ],
-        "type": "object"
-      },
-      "ChangeWindow": {
-        "enum": [
-          "1h",
-          "1d",
-          "1w",
-          "1m"
-        ],
-        "examples": [
-          "1w"
-        ],
-        "type": "string"
-      },
       "CountryCode": {
         "description": "An assigned ISO 3166-1 alpha-2 country code, in its canonical upper case.",
         "examples": [
@@ -2283,6 +2487,7 @@
             ]
           },
           "listings": {
+            "description": "Store product pages listing an offer now.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
@@ -2302,6 +2507,12 @@
               "null"
             ]
           },
+          "products": {
+            "description": "Products with a matched Variant listed now.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "stale_listings": {
             "description": "Listings whose latest observation trails the newest in their Store by over 30 days.",
             "format": "int64",
@@ -2314,6 +2525,7 @@
             "type": "integer"
           },
           "variants": {
+            "description": "Matched Variants listed now, each counted once across Stores.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
@@ -2322,6 +2534,7 @@
         "required": [
           "key",
           "label",
+          "products",
           "variants",
           "listings",
           "stale_listings",
@@ -2336,6 +2549,7 @@
       "CoverageSummary": {
         "properties": {
           "categories": {
+            "description": "By the category of the Product: only offers of SKUs matched to a Variant, where country\nand Store buckets count every listed offer.",
             "items": {
               "$ref": "#/components/schemas/CoverageBucket"
             },
@@ -2408,6 +2622,13 @@
             ]
           },
           "listings": {
+            "description": "Store product pages listing an offer now.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "products": {
+            "description": "Products with a matched Variant listed now.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
@@ -2423,6 +2644,7 @@
             "type": "integer"
           },
           "variants": {
+            "description": "Matched Variants listed now, each counted once across Stores.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
@@ -2439,6 +2661,7 @@
           "categories",
           "brands",
           "stores",
+          "products",
           "variants",
           "listings",
           "current_offers",
@@ -2817,7 +3040,7 @@
             "type": "string"
           },
           "new_pdps": {
-            "description": "Of those, the organization's first PDP of a product, charged as new.",
+            "description": "Of those, the organization's first PDP of a Listing, charged as new.",
             "examples": [
               310
             ],
@@ -2878,7 +3101,7 @@
         "type": "object"
       },
       "ImportEvent": {
-        "description": "An Import event's body. `data` is the Import as `GET /v1/imports/{id}` returns it.",
+        "description": "An Import event's body. `data` is the Import as `GET /v1/imports/{import_id}` returns it.",
         "properties": {
           "created_at": {
             "description": "When the event happened.",
@@ -2939,264 +3162,6 @@
           "en"
         ],
         "pattern": "^[a-z]{2}$",
-        "type": "string"
-      },
-      "MarketVariant": {
-        "examples": [
-          {
-            "available_offer_count": 2,
-            "brand": "Northwind",
-            "category_id": "aa-8-8",
-            "category_path": "Apparel & Accessories > Shoes > Sneakers",
-            "condition": "new",
-            "country": "US",
-            "currency": "USD",
-            "current_offer_count": 2,
-            "highest_price": "129.99",
-            "latest_observed_at": "2026-09-28T08:14:03Z",
-            "lowest_price": "119.99",
-            "median_price": "124.99",
-            "options": {
-              "color": "Black",
-              "size": "10"
-            },
-            "price_spread": "10",
-            "product_id": "233680273479376896",
-            "seller_count": 2,
-            "store_count": 2,
-            "title": "Trail Runner 2",
-            "variant_id": "233680273479376902",
-            "vertical_id": "aa"
-          }
-        ],
-        "properties": {
-          "available_offer_count": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "brand": {
-            "examples": [
-              "Northwind"
-            ],
-            "type": "string"
-          },
-          "category_id": {
-            "examples": [
-              "aa-8-8"
-            ],
-            "type": "string"
-          },
-          "category_path": {
-            "examples": [
-              "Apparel & Accessories > Shoes > Sneakers"
-            ],
-            "type": "string"
-          },
-          "condition": {
-            "description": "Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.",
-            "examples": [
-              "new"
-            ],
-            "type": "string",
-            "x-extensible-enum": [
-              "unknown",
-              "new",
-              "used",
-              "refurbished",
-              "like_new",
-              "very_good",
-              "good",
-              "acceptable"
-            ]
-          },
-          "country": {
-            "$ref": "#/components/schemas/CountryCode"
-          },
-          "currency": {
-            "$ref": "#/components/schemas/CurrencyCode"
-          },
-          "current_offer_count": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "highest_price": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/PriceAmount"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "latest_observed_at": {
-            "examples": [
-              "2026-09-28T08:14:03Z"
-            ],
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "lowest_price": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/PriceAmount"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "median_price": {
-            "description": "Exact median of eligible Store prices, or null without an eligible offer.",
-            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,5})?$",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "options": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "examples": [
-              {
-                "color": "Black",
-                "size": "10"
-              }
-            ],
-            "propertyNames": {
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "price_spread": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/PriceAmount"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "product_id": {
-            "examples": [
-              "233680273479376896"
-            ],
-            "type": "string"
-          },
-          "seller_count": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "store_count": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "title": {
-            "examples": [
-              "Trail Runner 2"
-            ],
-            "type": "string"
-          },
-          "variant_id": {
-            "examples": [
-              "233680273479376902"
-            ],
-            "type": "string"
-          },
-          "vertical_id": {
-            "examples": [
-              "aa"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "variant_id",
-          "product_id",
-          "title",
-          "options",
-          "brand",
-          "vertical_id",
-          "category_id",
-          "category_path",
-          "country",
-          "currency",
-          "condition",
-          "lowest_price",
-          "median_price",
-          "highest_price",
-          "price_spread",
-          "available_offer_count",
-          "current_offer_count",
-          "store_count",
-          "seller_count",
-          "latest_observed_at"
-        ],
-        "type": "object"
-      },
-      "MarketVariantPage": {
-        "properties": {
-          "count": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "data": {
-            "items": {
-              "$ref": "#/components/schemas/MarketVariant"
-            },
-            "type": "array"
-          },
-          "next_cursor": {
-            "description": "Opaque cursor for the next page; `null` on the final page.",
-            "examples": [
-              "eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"
-            ],
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "unmatched_sku_count": {
-            "description": "SKUs on their page in the country, or in every country without one, not matched to a\nVariant yet, so in no market; `store_id`, `brand` and `category_id` do not narrow it.",
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "data",
-          "count",
-          "unmatched_sku_count",
-          "next_cursor"
-        ],
-        "type": "object"
-      },
-      "MarketVariantSort": {
-        "enum": [
-          "default",
-          "title_asc",
-          "title_desc",
-          "lowest_price_asc",
-          "lowest_price_desc",
-          "median_price_asc",
-          "median_price_desc",
-          "highest_price_asc",
-          "highest_price_desc",
-          "store_count_asc",
-          "store_count_desc",
-          "observed_asc",
-          "observed_desc"
-        ],
         "type": "string"
       },
       "ObservedSort": {
@@ -3463,6 +3428,43 @@
           "normal"
         ],
         "type": "string"
+      },
+      "OptionDimension": {
+        "description": "An option key that differs between the members of a group.",
+        "examples": [
+          {
+            "distinct": 2,
+            "key": "size",
+            "values": [
+              "10",
+              "10.5"
+            ]
+          }
+        ],
+        "properties": {
+          "distinct": {
+            "description": "Distinct values the members state for it.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "values": {
+            "description": "Those values, sorted, at most 10.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "distinct",
+          "values"
+        ],
+        "type": "object"
       },
       "OwnStore": {
         "properties": {
@@ -3816,7 +3818,7 @@
         "type": "object"
       },
       "PdpBody": {
-        "description": "A body read for a PDP, described without its text: read it with\n`GET /v1/pdps/{id}/raw/{name}`.",
+        "description": "A body read for a PDP, described without its text: read it with\n`GET /v1/pdps/{pdp_id}/raw/{name}`.",
         "properties": {
           "bytes": {
             "description": "The body's size in bytes.",
@@ -4514,6 +4516,53 @@
         ],
         "type": "object"
       },
+      "PriceMovementGroup": {
+        "description": "Price movements that differ only in their options, as one: a Store's and seller's series of\none Product, or of one Listing while unmatched, that moved between the same prices.",
+        "properties": {
+          "count": {
+            "description": "Rows in the group; `members` lists the first 1,000.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "members": {
+            "description": "The group's rows in the answer's order, then by id.",
+            "items": {
+              "$ref": "#/components/schemas/PriceMovementRow"
+            },
+            "type": "array"
+          },
+          "options_shared": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The option keys every member states, with the one value they all state.",
+            "examples": [
+              {
+                "color": "Black"
+              }
+            ],
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "options_varying": {
+            "description": "The option keys whose values differ between members, or that some members do not\nstate.",
+            "items": {
+              "$ref": "#/components/schemas/OptionDimension"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "options_shared",
+          "options_varying",
+          "members"
+        ],
+        "type": "object"
+      },
       "PriceMovementRow": {
         "examples": [
           {
@@ -4784,9 +4833,9 @@
             "$ref": "#/components/schemas/PriceMovementsCoverage"
           },
           "data": {
-            "description": "At most `limit` rows of evidence, sorted; the summary and coverage span the whole scope.",
+            "description": "At most `limit` groups of evidence, sorted as their rows with the group's newest\nobservation, ties by their first series; the summary and coverage span the whole scope.",
             "items": {
-              "$ref": "#/components/schemas/PriceMovementRow"
+              "$ref": "#/components/schemas/PriceMovementGroup"
             },
             "type": "array"
           },
@@ -5035,9 +5084,9 @@
             "$ref": "#/components/schemas/PricePositionCoverage"
           },
           "data": {
-            "description": "At most `limit` rows of evidence, sorted; the summary and coverage span the whole scope.",
+            "description": "At most `limit` groups of evidence, sorted as their rows, ties by their first Variant;\nthe summary and coverage span the whole scope.",
             "items": {
-              "$ref": "#/components/schemas/PricePositionRow"
+              "$ref": "#/components/schemas/PricePositionGroup"
             },
             "type": "array"
           },
@@ -5205,6 +5254,53 @@
           "seller_name",
           "url",
           "observed_at"
+        ],
+        "type": "object"
+      },
+      "PricePositionGroup": {
+        "description": "Rows of price position that one Product gives with the same result, as one: its Variants\nwith the same prices, rank and Store count.",
+        "properties": {
+          "count": {
+            "description": "Rows in the group; `members` lists the first 1,000.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "members": {
+            "description": "The group's rows in the answer's order, then by id.",
+            "items": {
+              "$ref": "#/components/schemas/PricePositionRow"
+            },
+            "type": "array"
+          },
+          "options_shared": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The option keys every member states, with the one value they all state.",
+            "examples": [
+              {
+                "color": "Black"
+              }
+            ],
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "options_varying": {
+            "description": "The option keys whose values differ between members, or that some members do not\nstate.",
+            "items": {
+              "$ref": "#/components/schemas/OptionDimension"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "options_shared",
+          "options_varying",
+          "members"
         ],
         "type": "object"
       },
@@ -5601,6 +5697,204 @@
         ],
         "type": "object"
       },
+      "ProductMarket": {
+        "description": "A Product's current market: the markets of its Variants in one country, currency and\ncondition, taken together.",
+        "examples": [
+          {
+            "brand": "Northwind",
+            "category_id": "aa-8-8",
+            "category_path": "Apparel & Accessories > Shoes > Sneakers",
+            "condition": "new",
+            "country": "US",
+            "currency": "USD",
+            "highest_price": "129.99",
+            "latest_observed_at": "2026-09-28T08:14:03Z",
+            "lowest_price": "114.99",
+            "product_id": "233680273479376896",
+            "store_count": 2,
+            "title": "Trail Runner 2",
+            "variant_count": 2
+          }
+        ],
+        "properties": {
+          "brand": {
+            "examples": [
+              "Northwind"
+            ],
+            "type": "string"
+          },
+          "category_id": {
+            "examples": [
+              "aa-8-8"
+            ],
+            "type": "string"
+          },
+          "category_path": {
+            "examples": [
+              "Apparel & Accessories > Shoes > Sneakers"
+            ],
+            "type": "string"
+          },
+          "condition": {
+            "description": "Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.",
+            "examples": [
+              "new"
+            ],
+            "type": "string",
+            "x-extensible-enum": [
+              "unknown",
+              "new",
+              "used",
+              "refurbished",
+              "like_new",
+              "very_good",
+              "good",
+              "acceptable"
+            ]
+          },
+          "country": {
+            "$ref": "#/components/schemas/CountryCode"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/CurrencyCode"
+          },
+          "highest_price": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PriceAmount",
+                "description": "The highest of its Variants' highest prices; null without an available offer."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_observed_at": {
+            "examples": [
+              "2026-09-28T08:14:03Z"
+            ],
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lowest_price": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PriceAmount",
+                "description": "The lowest of its Variants' lowest prices; null without an available offer."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "product_id": {
+            "examples": [
+              "233680273479376896"
+            ],
+            "type": "string"
+          },
+          "store_count": {
+            "description": "Stores with an available offer of any of its Variants, each counted once.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "examples": [
+              "Trail Runner 2"
+            ],
+            "type": "string"
+          },
+          "variant_count": {
+            "description": "Its Variants in the market.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "product_id",
+          "title",
+          "brand",
+          "category_id",
+          "category_path",
+          "country",
+          "currency",
+          "condition",
+          "variant_count",
+          "lowest_price",
+          "highest_price",
+          "store_count",
+          "latest_observed_at"
+        ],
+        "type": "object"
+      },
+      "ProductPage": {
+        "properties": {
+          "count": {
+            "description": "Rows in the scope: each Product once per country and currency one of its Variants is\noffered in.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ProductMarket"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "Opaque cursor for the next page; `null` on the final page.",
+            "examples": [
+              "eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unmatched_sku_count": {
+            "description": "SKUs on their page in the country, or in every country without one, not matched to a\nVariant yet, so in no market; `store_id`, `brand` and `category_id` do not narrow it.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "variant_count": {
+            "description": "The rows' Variants, once per country and currency they are offered in: the `count` of\n`/v1/variants` under the same filters.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "count",
+          "variant_count",
+          "unmatched_sku_count",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "ProductSort": {
+        "description": "`default` puts first the Products with the most available offers, then the most Stores,\nthen the newest observation. Price sorts keep rows without a price last.",
+        "enum": [
+          "default",
+          "title_asc",
+          "title_desc",
+          "lowest_price_asc",
+          "lowest_price_desc",
+          "highest_price_asc",
+          "highest_price_desc",
+          "store_count_asc",
+          "store_count_desc",
+          "observed_asc",
+          "observed_desc"
+        ],
+        "type": "string"
+      },
       "ReviewEvidence": {
         "properties": {
           "data": {
@@ -5796,7 +6090,7 @@
             "type": "string"
           },
           "new_pdps": {
-            "description": "Of those, the organization's first PDP of a product, charged as new.",
+            "description": "Of those, the organization's first PDP of a Listing, charged as new.",
             "examples": [
               40
             ],
@@ -5926,7 +6220,7 @@
         "type": "object"
       },
       "RunEvent": {
-        "description": "A Run event's body. `data` is the Run as `GET /v1/runs/{id}` returns it.",
+        "description": "A Run event's body. `data` is the Run as `GET /v1/runs/{run_id}` returns it.",
         "properties": {
           "created_at": {
             "description": "When the event happened.",
@@ -6111,7 +6405,7 @@
             "type": "string"
           },
           "new_pdps": {
-            "description": "Of those, the organization's first PDP of a product, charged as new.",
+            "description": "Of those, the organization's first PDP of a Listing, charged as new.",
             "examples": [
               40
             ],
@@ -6789,13 +7083,13 @@
             ]
           },
           "cheapest_variant_count": {
-            "description": "Comparable Variants where this Store's lowest price is the lowest observed; ties count\nfor every Store at the lowest price.",
+            "description": "Comparable Variants where this Store's lowest price is the lowest observed, once per\ncurrency; ties count for every Store at the lowest price.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
           },
           "comparable_variant_count": {
-            "description": "Variants this Store and at least one other Store of the same country and currency both\noffer new and available, from Listings that are not stale.",
+            "description": "Variants this Store and at least one other Store of the same country and currency both\noffer new and available, from Listings that are not stale; a Variant counts once per\ncurrency, since prices compare only within one.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
@@ -7307,6 +7601,248 @@
         ],
         "type": "object"
       },
+      "VariantMarket": {
+        "description": "A Variant's current market: its offers in one country, currency and condition.",
+        "examples": [
+          {
+            "available_offer_count": 2,
+            "brand": "Northwind",
+            "category_id": "aa-8-8",
+            "category_path": "Apparel & Accessories > Shoes > Sneakers",
+            "condition": "new",
+            "country": "US",
+            "currency": "USD",
+            "current_offer_count": 2,
+            "highest_price": "129.99",
+            "latest_observed_at": "2026-09-28T08:14:03Z",
+            "lowest_price": "119.99",
+            "median_price": "124.99",
+            "options": {
+              "color": "Black",
+              "size": "10"
+            },
+            "price_spread": "10",
+            "product_id": "233680273479376896",
+            "seller_count": 2,
+            "store_count": 2,
+            "title": "Trail Runner 2",
+            "variant_id": "233680273479376902",
+            "vertical_id": "aa"
+          }
+        ],
+        "properties": {
+          "available_offer_count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "brand": {
+            "examples": [
+              "Northwind"
+            ],
+            "type": "string"
+          },
+          "category_id": {
+            "examples": [
+              "aa-8-8"
+            ],
+            "type": "string"
+          },
+          "category_path": {
+            "examples": [
+              "Apparel & Accessories > Shoes > Sneakers"
+            ],
+            "type": "string"
+          },
+          "condition": {
+            "description": "Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.",
+            "examples": [
+              "new"
+            ],
+            "type": "string",
+            "x-extensible-enum": [
+              "unknown",
+              "new",
+              "used",
+              "refurbished",
+              "like_new",
+              "very_good",
+              "good",
+              "acceptable"
+            ]
+          },
+          "country": {
+            "$ref": "#/components/schemas/CountryCode"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/CurrencyCode"
+          },
+          "current_offer_count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "highest_price": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PriceAmount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_observed_at": {
+            "examples": [
+              "2026-09-28T08:14:03Z"
+            ],
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lowest_price": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PriceAmount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "median_price": {
+            "description": "Exact median of eligible Store prices, or null without an eligible offer.",
+            "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,5})?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "examples": [
+              {
+                "color": "Black",
+                "size": "10"
+              }
+            ],
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "price_spread": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PriceAmount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "product_id": {
+            "examples": [
+              "233680273479376896"
+            ],
+            "type": "string"
+          },
+          "seller_count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "store_count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "examples": [
+              "Trail Runner 2"
+            ],
+            "type": "string"
+          },
+          "variant_id": {
+            "examples": [
+              "233680273479376902"
+            ],
+            "type": "string"
+          },
+          "vertical_id": {
+            "examples": [
+              "aa"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant_id",
+          "product_id",
+          "title",
+          "options",
+          "brand",
+          "vertical_id",
+          "category_id",
+          "category_path",
+          "country",
+          "currency",
+          "condition",
+          "lowest_price",
+          "median_price",
+          "highest_price",
+          "price_spread",
+          "available_offer_count",
+          "current_offer_count",
+          "store_count",
+          "seller_count",
+          "latest_observed_at"
+        ],
+        "type": "object"
+      },
+      "VariantPage": {
+        "properties": {
+          "count": {
+            "description": "Rows in the scope: each Variant once per country and currency it is offered in.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/VariantMarket"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "Opaque cursor for the next page; `null` on the final page.",
+            "examples": [
+              "eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unmatched_sku_count": {
+            "description": "SKUs on their page in the country, or in every country without one, not matched to a\nVariant yet, so in no market; `store_id`, `brand` and `category_id` do not narrow it.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "count",
+          "unmatched_sku_count",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
       "VariantPricePoint": {
         "properties": {
           "at": {
@@ -7363,6 +7899,24 @@
           "points"
         ],
         "type": "object"
+      },
+      "VariantSort": {
+        "enum": [
+          "default",
+          "title_asc",
+          "title_desc",
+          "lowest_price_asc",
+          "lowest_price_desc",
+          "median_price_asc",
+          "median_price_desc",
+          "highest_price_asc",
+          "highest_price_desc",
+          "store_count_asc",
+          "store_count_desc",
+          "observed_asc",
+          "observed_desc"
+        ],
+        "type": "string"
       },
       "Webhook": {
         "description": "An HTTPS endpoint that receives the organization's events, signed with\nStandard Webhooks.",
@@ -7425,6 +7979,7 @@
             "type": "string"
           },
           "url": {
+            "description": "The URL events are POSTed to. A read-only key reads only its origin,\nfollowed by `/\u2026`, since a URL can be all that protects an endpoint.",
             "examples": [
               "https://hooks.example.com/extralt"
             ],
@@ -7539,7 +8094,7 @@
             "$ref": "#/components/schemas/WebhookTestData"
           },
           "id": {
-            "description": "`evt_` and an id, also sent as the `webhook-id` header; `POST /v1/webhooks/{id}/test`\nreturns it as `event_id`.",
+            "description": "`evt_` and an id, also sent as the `webhook-id` header;\n`POST /v1/webhooks/{webhook_id}/test` returns it as `event_id`.",
             "examples": [
               "evt_jh71x4q9c2v8m3z6t5r0n9wbf2p7akdq"
             ],
@@ -7673,7 +8228,7 @@
   "info": {
     "description": "Stable v1 API for product data extraction and ecommerce intelligence. Authentication is required for every API endpoint using an organization-bound Bearer API key. Mutating create/restart operations require an Idempotency-Key header.\n\nCompatible agents can use the same customer-facing capabilities through [Extralt MCP](https://extralt.com/docs/guides/using-mcp). MCP authenticates with the same API keys and publishes tool schemas separately from this REST contract.\n\n[Back to extralt.com](https://extralt.com)",
     "title": "Extralt API",
-    "version": "2.1.0"
+    "version": "2.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7908,7 +8463,7 @@
     },
     "/v1/activity/events": {
       "get": {
-        "description": "List the largest or latest events of one kind.",
+        "description": "List the largest or latest events of one kind, a page at a time.",
         "operationId": "list_activity_events",
         "parameters": [
           {
@@ -7925,7 +8480,7 @@
             }
           },
           {
-            "description": "Exclusive window end; defaults to the request time.",
+            "description": "Exclusive window end; defaults to the request time. A later page reads the first page's\nwindow: omit `to` or pass the same.",
             "in": "query",
             "name": "to",
             "required": false,
@@ -7967,6 +8522,18 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "description": "Opaque forward-only cursor returned as `next_cursor`, carrying the first page's window;\nkeep `from`, the kind and the Store unchanged.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "examples": [
+                "eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7974,7 +8541,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ActivityEventList"
+                  "$ref": "#/components/schemas/ActivityEventPage"
                 }
               }
             },
@@ -7996,7 +8563,7 @@
                 }
               }
             },
-            "description": "Invalid window, kind, Store or limit",
+            "description": "Invalid window, kind, Store, limit or cursor",
             "headers": {
               "x-request-id": {
                 "description": "Request identifier, also returned as error.request_id; include it when contacting support",
@@ -8163,6 +8730,7 @@
         "operationId": "analyze_assortment_overlap",
         "parameters": [
           {
+            "description": "The Store compared from, by its id: the organization's own Store (`own` set on the\nStore) when one is marked in the country.",
             "in": "query",
             "name": "reference_store_id",
             "required": true,
@@ -8228,6 +8796,7 @@
             }
           },
           {
+            "description": "Most groups returned; defaults to 100.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -8496,6 +9065,7 @@
             }
           },
           {
+            "description": "Most groups returned; defaults to 100.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -8780,6 +9350,7 @@
             }
           },
           {
+            "description": "Most groups returned; defaults to 100.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -8986,6 +9557,7 @@
         "operationId": "analyze_price_position",
         "parameters": [
           {
+            "description": "The Store compared from, by its id: the organization's own Store (`own` set on the\nStore) when one is marked in the country.",
             "in": "query",
             "name": "reference_store_id",
             "required": true,
@@ -9056,7 +9628,7 @@
             }
           },
           {
-            "description": "Most evidence rows returned; defaults to 100.",
+            "description": "Most groups returned; defaults to 100.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -9259,27 +9831,24 @@
     },
     "/v1/changes": {
       "get": {
-        "description": "List the Changes observed in a time window.",
+        "description": "List the Changes observed in a time range, or in one Run or Import, grouped by observation:\nthe Changes one read or check observed on a Listing that share an entity, an event and, for\noffers, the market are one group. `limit` counts groups.",
         "operationId": "list_changes",
         "parameters": [
           {
+            "description": "Inclusive start of the range, which spans at most 30 days. Required unless `run_id` or\n`import_id` is given; then it defaults to the Run's or Import's first observation.",
             "in": "query",
-            "name": "window",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/ChangeWindow"
-            }
-          },
-          {
-            "in": "query",
-            "name": "summary_only",
+            "name": "from",
             "required": false,
             "schema": {
-              "type": "boolean"
+              "examples": [
+                "2026-09-01T00:00:00Z"
+              ],
+              "format": "date-time",
+              "type": "string"
             }
           },
           {
-            "description": "Exclusive window end; defaults to now. Keep it fixed when paging.",
+            "description": "Exclusive end of the range; defaults to the request time, or with `run_id` or\n`import_id` and no `from`, to just after the Run's or Import's last observation. A later\npage reads the first page's range: omit `from` and `to` or pass the same.",
             "in": "query",
             "name": "to",
             "required": false,
@@ -9292,7 +9861,39 @@
             }
           },
           {
-            "description": "Evidence rows per page.",
+            "description": "Only the Changes this Run's reads and checks observed, every kind of them. Pass at most\none of `run_id` and `import_id`.",
+            "in": "query",
+            "name": "run_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the Changes this Import's records observed, every kind of them.",
+            "in": "query",
+            "name": "import_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "kx79d3q8z2c4v1m6x5t0r9wbn2f7egtp"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "summary_only",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Groups per page.",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -9305,6 +9906,7 @@
             }
           },
           {
+            "description": "Opaque forward-only cursor returned as `next_cursor`, carrying the first page's range;\nkeep the source, the filters and the sort unchanged.",
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -9440,11 +10042,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ChangePage"
+                  "$ref": "#/components/schemas/ChangeGroupPage"
                 }
               }
             },
-            "description": "Observed-time browse view of semantic Changes. A Change keeps its observation time, so re-read overlapping windows and deduplicate by id; Changes are never retracted",
+            "description": "Observed-time browse view of semantic Changes, grouped by observation. A Change keeps its observation time, so re-read overlapping windows and deduplicate Changes by id; Changes are never retracted",
             "headers": {
               "x-request-id": {
                 "description": "Request identifier, also returned as error.request_id; include it when contacting support",
@@ -9462,7 +10064,7 @@
                 }
               }
             },
-            "description": "Invalid window, filter, limit, or cursor",
+            "description": "Invalid range, filter, limit, or cursor; a range longer than 30 days; `from` missing without `run_id` or `import_id`; or both `run_id` and `import_id`",
             "headers": {
               "x-request-id": {
                 "description": "Request identifier, also returned as error.request_id; include it when contacting support",
@@ -10357,7 +10959,7 @@
         "x-extralt-idempotent": true
       }
     },
-    "/v1/imports/{id}": {
+    "/v1/imports/{import_id}": {
       "get": {
         "description": "Get an Import and its status.",
         "operationId": "get_import",
@@ -10365,7 +10967,7 @@
           {
             "description": "Import ID",
             "in": "path",
-            "name": "id",
+            "name": "import_id",
             "required": true,
             "schema": {
               "examples": [
@@ -10563,302 +11165,9 @@
         "x-extralt-idempotent": true
       }
     },
-    "/v1/markets": {
-      "get": {
-        "description": "List current Variants with their prices and Store coverage. Pass `variant_id`, or pass\n`country` with at least one of `category_id`, `brand` and `store_id`; blank values count as\nabsent. With `variant_id`, the other filters are optional and narrow its markets.",
-        "operationId": "list_market_variants",
-        "parameters": [
-          {
-            "description": "Opaque forward-only cursor returned as `next_cursor`; keep every filter and sort unchanged.",
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "examples": [
-                "eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 100,
-              "format": "int32",
-              "maximum": 1000,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "sort",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/MarketVariantSort"
-            }
-          },
-          {
-            "description": "Only the markets of this country. Required without `variant_id`, with at least one of\n`category_id`, `brand` and `store_id`.",
-            "in": "query",
-            "name": "country",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/CountryCode"
-            }
-          },
-          {
-            "description": "Exact physical condition to compare; defaults to new.",
-            "in": "query",
-            "name": "condition",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/OfferCondition"
-            }
-          },
-          {
-            "description": "Only the Variants of this category. Without `variant_id`, pass it, `brand` or `store_id`\nwith `country`.",
-            "in": "query",
-            "name": "category_id",
-            "required": false,
-            "schema": {
-              "examples": [
-                "aa-8-8"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "Only the Variants of this brand. Without `variant_id`, pass it, `category_id` or\n`store_id` with `country`.",
-            "in": "query",
-            "name": "brand",
-            "required": false,
-            "schema": {
-              "examples": [
-                "Northwind"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "Keeps the markets in which this Store has a current offer of the condition, whatever its\navailability; their prices and counts still cover every Store of the country. Without\n`variant_id`, pass it, `category_id` or `brand` with `country`.",
-            "in": "query",
-            "name": "store_id",
-            "required": false,
-            "schema": {
-              "examples": [
-                "example-store.com-US"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "Only this Variant's markets, in every country and currency the other filters leave.\nEnough on its own; greater than 0.",
-            "in": "query",
-            "name": "variant_id",
-            "required": false,
-            "schema": {
-              "examples": [
-                "233680273479376902"
-              ],
-              "pattern": "^[0-9]+$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MarketVariantPage"
-                }
-              }
-            },
-            "description": "Current market state grouped by variant",
-            "headers": {
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid scope, limit, or cursor",
-            "headers": {
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unauthorized",
-            "headers": {
-              "WWW-Authenticate": {
-                "description": "The Bearer authentication challenge",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The credential or organization lacks access to this operation",
-            "headers": {
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "scope_too_large: the scope exceeds a query budget; narrow the country, Store, category, brand or time window",
-            "headers": {
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The organization rate limit was exceeded",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying, when the server can calculate the delay",
-                "schema": {
-                  "type": "integer"
-                }
-              },
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal Server Error",
-            "headers": {
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "A required upstream service is unavailable",
-            "headers": {
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "504": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The request exceeded the server time limit",
-            "headers": {
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer_auth": []
-          }
-        ],
-        "summary": "List market Variants",
-        "tags": [
-          "Markets"
-        ],
-        "x-extralt-idempotent": true
-      }
-    },
     "/v1/pdps": {
       "get": {
-        "description": "List PDPs oldest first, optionally from one Run or Import, one Store or one Listing. `latest`\nkeeps each Listing's latest PDP, and `url` finds the Listings a URL reached: with both, the\npage as it is now in each Store the URL reached. List a PDP's raw bodies with\n`GET /v1/pdps/{id}/raw`.",
+        "description": "List PDPs oldest first, optionally from one Run or Import, one Store or one Listing. `latest`\nkeeps each Listing's latest PDP, and `url` finds the Listings a URL reached: with both, the\npage as it is now in each Store the URL reached. List a PDP's raw bodies with\n`GET /v1/pdps/{pdp_id}/raw`.",
         "operationId": "list_pdps",
         "parameters": [
           {
@@ -11579,7 +11888,7 @@
         "x-extralt-idempotent": true
       }
     },
-    "/v1/pdps/{id}": {
+    "/v1/pdps/{pdp_id}": {
       "get": {
         "description": "Get one PDP by its id.",
         "operationId": "get_pdp",
@@ -11587,7 +11896,7 @@
           {
             "description": "PDP id",
             "in": "path",
-            "name": "id",
+            "name": "pdp_id",
             "required": true,
             "schema": {
               "examples": [
@@ -11785,7 +12094,7 @@
         "x-extralt-idempotent": true
       }
     },
-    "/v1/pdps/{id}/raw": {
+    "/v1/pdps/{pdp_id}/raw": {
       "get": {
         "description": "List the bodies a PDP was read from, without their text: the page as fetched, each item API\nresponse by name, or an Import's record, with kind, size and fetch time.",
         "operationId": "list_pdp_raw",
@@ -11793,7 +12102,7 @@
           {
             "description": "PDP id",
             "in": "path",
-            "name": "id",
+            "name": "pdp_id",
             "required": true,
             "schema": {
               "examples": [
@@ -11991,15 +12300,15 @@
         "x-extralt-idempotent": true
       }
     },
-    "/v1/pdps/{id}/raw/{name}": {
+    "/v1/pdps/{pdp_id}/raw/{name}": {
       "get": {
-        "description": "Get one body read for a PDP, by the name `GET /v1/pdps/{id}/raw` lists it under.",
+        "description": "Get one body read for a PDP, by the name `GET /v1/pdps/{pdp_id}/raw` lists it under.",
         "operationId": "get_pdp_raw",
         "parameters": [
           {
             "description": "PDP id",
             "in": "path",
-            "name": "id",
+            "name": "pdp_id",
             "required": true,
             "schema": {
               "examples": [
@@ -12205,6 +12514,299 @@
         "summary": "Get a PDP's raw body",
         "tags": [
           "PDPs"
+        ],
+        "x-extralt-idempotent": true
+      }
+    },
+    "/v1/products": {
+      "get": {
+        "description": "List the current market of each Product, one row per country and currency one of its\nVariants is offered in, from the markets of its Variants there: their count, lowest and\nhighest prices and the Stores offering any of them. Pass `product_id`, or pass `country`\nwith at least one of `category_id`, `brand` and `store_id`; blank values count as absent.\nWith `product_id`, the other filters are optional and narrow its markets.",
+        "operationId": "list_products",
+        "parameters": [
+          {
+            "description": "Opaque forward-only cursor returned as `next_cursor`; keep every filter and sort unchanged.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "examples": [
+                "eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProductSort"
+            }
+          },
+          {
+            "description": "Only the markets of this country. Required without `product_id`, with at least one of\n`category_id`, `brand` and `store_id`.",
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CountryCode"
+            }
+          },
+          {
+            "description": "Exact physical condition to compare; defaults to new.",
+            "in": "query",
+            "name": "condition",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OfferCondition"
+            }
+          },
+          {
+            "description": "Only the Products of this category. Without `product_id`, pass it, `brand` or\n`store_id` with `country`.",
+            "in": "query",
+            "name": "category_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa-8-8"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the Products of this brand. Without `product_id`, pass it, `category_id` or\n`store_id` with `country`.",
+            "in": "query",
+            "name": "brand",
+            "required": false,
+            "schema": {
+              "examples": [
+                "Northwind"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Keeps the Variants this Store has a current offer of the condition for, whatever its\navailability, and the Products they belong to; prices and counts still cover every\nStore of the country. Without `product_id`, pass it, `category_id` or `brand` with\n`country`.",
+            "in": "query",
+            "name": "store_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this Product's markets, in every country and currency the other filters leave.\nEnough on its own; greater than 0.",
+            "in": "query",
+            "name": "product_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "233680273479376896"
+              ],
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductPage"
+                }
+              }
+            },
+            "description": "Current market state, one row per Product, country and currency",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid scope, limit, or cursor",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The Bearer authentication challenge",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The credential or organization lacks access to this operation",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "scope_too_large: the scope exceeds a query budget; narrow the country, Store, category, brand or time window",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The organization rate limit was exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying, when the server can calculate the delay",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "A required upstream service is unavailable",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request exceeded the server time limit",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "summary": "List Products",
+        "tags": [
+          "Products"
         ],
         "x-extralt-idempotent": true
       }
@@ -12722,14 +13324,14 @@
         "x-extralt-idempotent": true
       }
     },
-    "/v1/runs/{id}": {
+    "/v1/runs/{run_id}": {
       "get": {
         "operationId": "get_run",
         "parameters": [
           {
             "description": "Run ID",
             "in": "path",
-            "name": "id",
+            "name": "run_id",
             "required": true,
             "schema": {
               "examples": [
@@ -12927,7 +13529,7 @@
         "x-extralt-idempotent": true
       }
     },
-    "/v1/runs/{id}/restart": {
+    "/v1/runs/{run_id}/restart": {
       "post": {
         "description": "Restart a stopped or failed Run before its `restartable_until`. A Run\nwithout one can't be restarted.",
         "operationId": "restart_run",
@@ -12935,7 +13537,7 @@
           {
             "description": "Run ID",
             "in": "path",
-            "name": "id",
+            "name": "run_id",
             "required": true,
             "schema": {
               "examples": [
@@ -13245,14 +13847,14 @@
         "x-extralt-idempotent": true
       }
     },
-    "/v1/runs/{id}/stop": {
+    "/v1/runs/{run_id}/stop": {
       "post": {
         "operationId": "stop_run",
         "parameters": [
           {
             "description": "Run ID",
             "in": "path",
-            "name": "id",
+            "name": "run_id",
             "required": true,
             "schema": {
               "examples": [
@@ -13952,14 +14554,14 @@
         "x-extralt-idempotent": true
       }
     },
-    "/v1/schedules/{id}": {
+    "/v1/schedules/{schedule_id}": {
       "delete": {
         "operationId": "delete_schedule",
         "parameters": [
           {
             "description": "Schedule ID",
             "in": "path",
-            "name": "id",
+            "name": "schedule_id",
             "required": true,
             "schema": {
               "examples": [
@@ -14173,7 +14775,7 @@
           {
             "description": "Schedule ID",
             "in": "path",
-            "name": "id",
+            "name": "schedule_id",
             "required": true,
             "schema": {
               "examples": [
@@ -14376,7 +14978,7 @@
           {
             "description": "Schedule ID",
             "in": "path",
-            "name": "id",
+            "name": "schedule_id",
             "required": true,
             "schema": {
               "examples": [
@@ -14674,14 +15276,14 @@
         "x-extralt-idempotent": false
       }
     },
-    "/v1/schedules/{id}/pause": {
+    "/v1/schedules/{schedule_id}/pause": {
       "post": {
         "operationId": "pause_schedule",
         "parameters": [
           {
             "description": "Schedule ID",
             "in": "path",
-            "name": "id",
+            "name": "schedule_id",
             "required": true,
             "schema": {
               "examples": [
@@ -14879,14 +15481,14 @@
         "x-extralt-idempotent": true
       }
     },
-    "/v1/schedules/{id}/resume": {
+    "/v1/schedules/{schedule_id}/resume": {
       "post": {
         "operationId": "resume_schedule",
         "parameters": [
           {
             "description": "Schedule ID",
             "in": "path",
-            "name": "id",
+            "name": "schedule_id",
             "required": true,
             "schema": {
               "examples": [
@@ -16655,6 +17257,299 @@
         "x-extralt-idempotent": true
       }
     },
+    "/v1/variants": {
+      "get": {
+        "description": "List the current market of each Variant, one row per country and currency, with its prices\nand Store coverage. Pass `product_id`, or pass `country` with at least one of\n`category_id`, `brand` and `store_id`; blank values count as absent. With `product_id`, the\nother filters are optional and narrow its Variants' markets.",
+        "operationId": "list_variants",
+        "parameters": [
+          {
+            "description": "Opaque forward-only cursor returned as `next_cursor`; keep every filter and sort unchanged.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "examples": [
+                "eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/VariantSort"
+            }
+          },
+          {
+            "description": "Only the markets of this country. Required without `product_id`, with at least one of\n`category_id`, `brand` and `store_id`.",
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CountryCode"
+            }
+          },
+          {
+            "description": "Exact physical condition to compare; defaults to new.",
+            "in": "query",
+            "name": "condition",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OfferCondition"
+            }
+          },
+          {
+            "description": "Only the Variants of this category. Without `product_id`, pass it, `brand` or\n`store_id` with `country`.",
+            "in": "query",
+            "name": "category_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa-8-8"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the Variants of this brand. Without `product_id`, pass it, `category_id` or\n`store_id` with `country`.",
+            "in": "query",
+            "name": "brand",
+            "required": false,
+            "schema": {
+              "examples": [
+                "Northwind"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Keeps the markets in which this Store has a current offer of the condition, whatever its\navailability; their prices and counts still cover every Store of the country. Without\n`product_id`, pass it, `category_id` or `brand` with `country`.",
+            "in": "query",
+            "name": "store_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this Product's Variants' markets, in every country and currency the other filters\nleave. Enough on its own; greater than 0.",
+            "in": "query",
+            "name": "product_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "233680273479376896"
+              ],
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariantPage"
+                }
+              }
+            },
+            "description": "Current market state, one row per Variant, country and currency",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid scope, limit, or cursor",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The Bearer authentication challenge",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The credential or organization lacks access to this operation",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "scope_too_large: the scope exceeds a query budget; narrow the country, Store, category, brand or time window",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The organization rate limit was exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying, when the server can calculate the delay",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "A required upstream service is unavailable",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request exceeded the server time limit",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "summary": "List Variants",
+        "tags": [
+          "Variants"
+        ],
+        "x-extralt-idempotent": true
+      }
+    },
     "/v1/variants/{variant_id}": {
       "get": {
         "description": "Get a Variant with its evidence and review signals.",
@@ -18142,7 +19037,7 @@
         "x-extralt-idempotent": true
       }
     },
-    "/v1/webhooks/{id}": {
+    "/v1/webhooks/{webhook_id}": {
       "delete": {
         "description": "Delete the endpoint and its delivery history. Events already being retried\nare not sent again.",
         "operationId": "delete_webhook",
@@ -18150,7 +19045,7 @@
           {
             "description": "Webhook ID",
             "in": "path",
-            "name": "id",
+            "name": "webhook_id",
             "required": true,
             "schema": {
               "examples": [
@@ -18346,7 +19241,7 @@
           {
             "description": "Webhook ID",
             "in": "path",
-            "name": "id",
+            "name": "webhook_id",
             "required": true,
             "schema": {
               "examples": [
@@ -18544,7 +19439,7 @@
         "x-extralt-idempotent": true
       }
     },
-    "/v1/webhooks/{id}/test": {
+    "/v1/webhooks/{webhook_id}/test": {
       "post": {
         "description": "Send a `webhook.test` event to the endpoint, whatever event types it\nsubscribes to. It is signed like any other event but sent only once, without\nretries.",
         "operationId": "test_webhook",
@@ -18552,7 +19447,7 @@
           {
             "description": "Webhook ID",
             "in": "path",
-            "name": "id",
+            "name": "webhook_id",
             "required": true,
             "schema": {
               "examples": [
@@ -18823,11 +19718,11 @@
       "name": "Coverage"
     },
     {
-      "description": "Current Variants with their prices and Store coverage",
-      "name": "Markets"
+      "description": "Products with their current market: their Variants' prices and Store coverage",
+      "name": "Products"
     },
     {
-      "description": "One Variant with its evidence, current offers, history and price series",
+      "description": "Variants with their current market, and one Variant with its evidence, current offers, history and price series",
       "name": "Variants"
     },
     {
@@ -19410,7 +20305,7 @@
             "description": "The endpoint is gone: Extralt deletes it and sends it no more events."
           }
         },
-        "summary": "Sent on request by `POST /v1/webhooks/{id}/test`; it can't be subscribed to",
+        "summary": "Sent on request by `POST /v1/webhooks/{webhook_id}/test`; it can't be subscribed to",
         "tags": [
           "Webhooks"
         ]
@@ -19432,7 +20327,7 @@
       "name": "Analytics",
       "tags": [
         "Coverage",
-        "Markets",
+        "Products",
         "Variants",
         "Changes",
         "Activity",

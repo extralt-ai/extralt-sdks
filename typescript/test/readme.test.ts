@@ -27,7 +27,7 @@ function snippetModule(snippet: string): string {
     ...imports,
     `import * as reader from '${CLIENT}';`,
     '{',
-    'const { Extralt, client, store, run, variantId } = reader;',
+    'const { Extralt, client, store, run, productId, variantId } = reader;',
     '{',
     ...body,
     '}',

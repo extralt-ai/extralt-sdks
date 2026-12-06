@@ -111,21 +111,21 @@ class AsyncPdps(AsyncResource):
             await response.aclose()
 
     @operation("get_pdp")
-    async def get(self, id: str, *, timeout: float | None = None) -> Pdp:
-        return await self._call("get_pdp", Pdp, path_params={"id": id}, timeout=timeout)
+    async def get(self, pdp_id: str, *, timeout: float | None = None) -> Pdp:
+        return await self._call("get_pdp", Pdp, path_params={"pdp_id": pdp_id}, timeout=timeout)
 
     @operation("list_pdp_raw")
-    async def list_raw(self, id: str, *, timeout: float | None = None) -> PdpBodyList:
+    async def list_raw(self, pdp_id: str, *, timeout: float | None = None) -> PdpBodyList:
         """The bodies the PDP was read from, without their text, such as the page as fetched or
         an Import's record."""
         return await self._call(
-            "list_pdp_raw", PdpBodyList, path_params={"id": id}, timeout=timeout
+            "list_pdp_raw", PdpBodyList, path_params={"pdp_id": pdp_id}, timeout=timeout
         )
 
     @operation("get_pdp_raw")
-    async def get_raw(self, id: str, name: str, *, timeout: float | None = None) -> PdpRaw:
+    async def get_raw(self, pdp_id: str, name: str, *, timeout: float | None = None) -> PdpRaw:
         """One body the PDP was read from, by the name `list_raw()` lists it under, such as
         `page`."""
         return await self._call(
-            "get_pdp_raw", PdpRaw, path_params={"id": id, "name": name}, timeout=timeout
+            "get_pdp_raw", PdpRaw, path_params={"pdp_id": pdp_id, "name": name}, timeout=timeout
         )

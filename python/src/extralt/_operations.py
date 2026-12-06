@@ -23,37 +23,43 @@ OPERATIONS: dict[str, Operation] = {
     "get_coverage": Operation("GET", "/v1/coverage", idempotent=True, idempotency_key=False),
     "get_facets": Operation("GET", "/v1/facets", idempotent=True, idempotency_key=False),
     "create_import": Operation("POST", "/v1/imports", idempotent=True, idempotency_key=True),
-    "get_import": Operation("GET", "/v1/imports/{id}", idempotent=True, idempotency_key=False),
-    "list_market_variants": Operation("GET", "/v1/markets", idempotent=True, idempotency_key=False),
+    "get_import": Operation(
+        "GET", "/v1/imports/{import_id}", idempotent=True, idempotency_key=False
+    ),
     "list_pdps": Operation("GET", "/v1/pdps", idempotent=True, idempotency_key=False),
     "count_pdps": Operation("GET", "/v1/pdps/count", idempotent=True, idempotency_key=False),
     "export_pdps": Operation("GET", "/v1/pdps/export", idempotent=True, idempotency_key=False),
-    "get_pdp": Operation("GET", "/v1/pdps/{id}", idempotent=True, idempotency_key=False),
-    "list_pdp_raw": Operation("GET", "/v1/pdps/{id}/raw", idempotent=True, idempotency_key=False),
-    "get_pdp_raw": Operation(
-        "GET", "/v1/pdps/{id}/raw/{name}", idempotent=True, idempotency_key=False
+    "get_pdp": Operation("GET", "/v1/pdps/{pdp_id}", idempotent=True, idempotency_key=False),
+    "list_pdp_raw": Operation(
+        "GET", "/v1/pdps/{pdp_id}/raw", idempotent=True, idempotency_key=False
     ),
+    "get_pdp_raw": Operation(
+        "GET", "/v1/pdps/{pdp_id}/raw/{name}", idempotent=True, idempotency_key=False
+    ),
+    "list_products": Operation("GET", "/v1/products", idempotent=True, idempotency_key=False),
     "list_runs": Operation("GET", "/v1/runs", idempotent=True, idempotency_key=False),
     "create_run": Operation("POST", "/v1/runs", idempotent=True, idempotency_key=True),
-    "get_run": Operation("GET", "/v1/runs/{id}", idempotent=True, idempotency_key=False),
+    "get_run": Operation("GET", "/v1/runs/{run_id}", idempotent=True, idempotency_key=False),
     "restart_run": Operation(
-        "POST", "/v1/runs/{id}/restart", idempotent=True, idempotency_key=True
+        "POST", "/v1/runs/{run_id}/restart", idempotent=True, idempotency_key=True
     ),
-    "stop_run": Operation("POST", "/v1/runs/{id}/stop", idempotent=True, idempotency_key=False),
+    "stop_run": Operation("POST", "/v1/runs/{run_id}/stop", idempotent=True, idempotency_key=False),
     "list_schedules": Operation("GET", "/v1/schedules", idempotent=True, idempotency_key=False),
     "create_schedule": Operation("POST", "/v1/schedules", idempotent=True, idempotency_key=True),
-    "get_schedule": Operation("GET", "/v1/schedules/{id}", idempotent=True, idempotency_key=False),
+    "get_schedule": Operation(
+        "GET", "/v1/schedules/{schedule_id}", idempotent=True, idempotency_key=False
+    ),
     "delete_schedule": Operation(
-        "DELETE", "/v1/schedules/{id}", idempotent=True, idempotency_key=False
+        "DELETE", "/v1/schedules/{schedule_id}", idempotent=True, idempotency_key=False
     ),
     "update_schedule": Operation(
-        "PATCH", "/v1/schedules/{id}", idempotent=False, idempotency_key=False
+        "PATCH", "/v1/schedules/{schedule_id}", idempotent=False, idempotency_key=False
     ),
     "pause_schedule": Operation(
-        "POST", "/v1/schedules/{id}/pause", idempotent=True, idempotency_key=False
+        "POST", "/v1/schedules/{schedule_id}/pause", idempotent=True, idempotency_key=False
     ),
     "resume_schedule": Operation(
-        "POST", "/v1/schedules/{id}/resume", idempotent=True, idempotency_key=False
+        "POST", "/v1/schedules/{schedule_id}/resume", idempotent=True, idempotency_key=False
     ),
     "search_entities": Operation("GET", "/v1/search", idempotent=True, idempotency_key=False),
     "list_stores": Operation("GET", "/v1/stores", idempotent=True, idempotency_key=False),
@@ -65,6 +71,7 @@ OPERATIONS: dict[str, Operation] = {
     "untrack_store": Operation(
         "POST", "/v1/stores/{store_id}/untrack", idempotent=True, idempotency_key=False
     ),
+    "list_variants": Operation("GET", "/v1/variants", idempotent=True, idempotency_key=False),
     "get_variant": Operation(
         "GET", "/v1/variants/{variant_id}", idempotent=True, idempotency_key=False
     ),
@@ -79,11 +86,13 @@ OPERATIONS: dict[str, Operation] = {
     ),
     "list_webhooks": Operation("GET", "/v1/webhooks", idempotent=True, idempotency_key=False),
     "create_webhook": Operation("POST", "/v1/webhooks", idempotent=True, idempotency_key=True),
-    "get_webhook": Operation("GET", "/v1/webhooks/{id}", idempotent=True, idempotency_key=False),
+    "get_webhook": Operation(
+        "GET", "/v1/webhooks/{webhook_id}", idempotent=True, idempotency_key=False
+    ),
     "delete_webhook": Operation(
-        "DELETE", "/v1/webhooks/{id}", idempotent=True, idempotency_key=False
+        "DELETE", "/v1/webhooks/{webhook_id}", idempotent=True, idempotency_key=False
     ),
     "test_webhook": Operation(
-        "POST", "/v1/webhooks/{id}/test", idempotent=False, idempotency_key=False
+        "POST", "/v1/webhooks/{webhook_id}/test", idempotent=False, idempotency_key=False
     ),
 }

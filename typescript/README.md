@@ -145,8 +145,17 @@ Explore reads the observed market across the organization's Runs and Imports: St
 Variants, Listings and offers, their Changes, and packaged Analyses.
 
 ```ts
-for await (const change of client.changes.list({ window: '1w', event: 'price_changed' })) {
-  console.log(change.title, change.before_price, change.after_price);
+const cheapest = await client.products
+  .list({ country: 'US', store_id: store.id, sort: 'lowest_price_asc', limit: 10 })
+  .firstPage();
+console.log(cheapest.count, cheapest.variant_count); // Products and Variants in the whole scope
+for (const product of cheapest.data) {
+  // one row per Product, country and currency
+  console.log(product.title, product.lowest_price, product.variant_count, product.store_count);
+}
+
+for await (const market of client.variants.list({ product_id: productId, country: 'US' })) {
+  console.log(market.options, market.lowest_price, market.store_count);
 }
 
 const variant = await client.variants.get(variantId);
@@ -155,17 +164,14 @@ for (const offer of offers.data) {
   console.log(offer.store_host, offer.price);
 }
 
-const markets = await client.markets
-  .list({ country: 'US', store_id: store.id, sort: 'lowest_price_asc', limit: 10 })
-  .firstPage();
-for (const market of markets.data) {
-  console.log(market.title, market.lowest_price, market.store_count);
+const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+for await (const group of client.changes.list({ from: weekAgo, event: 'price_changed' })) {
+  console.log(group.title, group.count, group.options_shared); // the Changes of one observation
+  for (const change of group.members) {
+    console.log(change.options, change.before_price, change.after_price); // the first 1,000
+  }
 }
 
-const coverage = await client.coverage.get();
-console.log(coverage.totals.stores, coverage.totals.listings);
-
-const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
 const movements = await client.analyses.priceMovements({
   from: weekAgo,
   country: 'US',
@@ -173,10 +179,21 @@ const movements = await client.analyses.priceMovements({
   limit: 50,
 });
 console.log(movements.summary, movements.coverage, movements.freshness); // the whole scope
-for (const row of movements.data) {
-  console.log(row.title, row.old_price, row.new_price); // the first `limit` evidence rows
+for (const group of movements.data) {
+  const [row] = group.members; // the first `limit` groups of evidence rows
+  console.log(row?.title, group.count, row?.old_price, row?.new_price);
 }
+
+const coverage = await client.coverage.get();
+console.log(coverage.totals.products, coverage.totals.listings);
 ```
+
+Changes and the Analyses' evidence come in groups: the rows that differ only in their options,
+such as a page's price moving for several sizes. A group has its `count` rows, the options they
+all share in `options_shared` and those that vary in `options_varying`, and its first 1,000 rows as
+`members`; `limit` counts groups. `changes.list()` reads at most 30 days from `from` to `to`
+(now), or one Run's or Import's Changes with `run_id` or `import_id`. A paginator keeps the first
+page's range on later pages.
 
 Times are RFC 3339 strings, such as `new Date().toISOString()`. Prices, price differences and
 percentages are decimal strings, which keep their exact value: convert one with `Number()` before
@@ -233,7 +250,8 @@ guaranteed order, so deduplicate on `event.id`.
 - `run.completed`, `run.stopped` and `run.failed` carry the Run; `import.completed` and
   `import.failed` the Import.
 - `run.changes` and `import.changes` follow the final status when the Run's or Import's analytics
-  found Changes; read them with `changes.list()`.
+  found Changes; read them with `changes.list({ run_id: event.data.id })` or
+  `changes.list({ import_id: event.data.id })`.
 
 New event types are added within v1: keep a `default` branch that ignores a `type` you do not
 handle, rather than an exhaustive `never` check.

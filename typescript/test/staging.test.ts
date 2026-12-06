@@ -53,6 +53,8 @@ describe.runIf(enabled)('staging', () => {
       .filter((run) => run.finished && run.pdps > 0)
       .sort((a, b) => a.pdps - b.pdps);
     if (!run) return skip('the staging organization has no finished Run with PDPs');
+    const changes = await client.changes.list({ run_id: run.id, summary_only: true }).firstPage();
+    expect(changes.change_count).toBeGreaterThanOrEqual(0);
 
     const count = await client.pdps.count({ run_id: run.id });
     const page = await client.pdps.list({ run_id: run.id, limit: 10 }).firstPage();
@@ -74,12 +76,17 @@ describe.runIf(enabled)('staging', () => {
     expect((await client.coverage.get()).totals.stores).toBeGreaterThanOrEqual(0);
     const activity = await client.activity.get({ from: daysAgo(7), bucket: 'day' });
     expect(activity.buckets.length).toBeGreaterThanOrEqual(7);
-    await client.activity.events({ from: daysAgo(7), kind: 'price_decrease', limit: 3 });
+    const events = await client.activity
+      .events({ from: daysAgo(7), kind: 'price_decrease', limit: 3 })
+      .firstPage();
+    expect(events.data.length).toBeLessThanOrEqual(3);
     const changes = await client.changes
-      .list({ window: '1w', to: now.toISOString(), summary_only: true })
+      .list({ from: daysAgo(7), to: now.toISOString(), summary_only: true })
       .firstPage();
     expect(changes.data).toEqual([]);
     expect(changes.next_cursor).toBeNull();
+    expect(changes.count).toBeGreaterThanOrEqual(0);
+    expect(changes.change_count).toBeGreaterThanOrEqual(0);
 
     const stores = (await client.stores.list({ limit: 50 }).firstPage()).data.filter(
       (store) => store.state?.currencies.length,
@@ -125,8 +132,25 @@ describe.runIf(enabled)('staging', () => {
       expect(overlap.analysis_id).toBe('assortment_overlap');
     }
 
-    const market = await client.markets.list({ country, store_id: store.id, limit: 1 }).firstPage();
-    for (const row of market.data) {
+    const products = await client.products
+      .list({ country, condition: 'new', store_id: store.id, limit: 1 })
+      .firstPage();
+    for (const product of products.data) {
+      expect(product.variant_count).toBeGreaterThanOrEqual(1);
+      const variants = await client.variants
+        .list({
+          product_id: product.product_id,
+          country: product.country,
+          condition: 'new',
+          limit: 1,
+        })
+        .firstPage();
+      for (const row of variants.data) expect(row.product_id).toBe(product.product_id);
+    }
+    const rows = await client.variants
+      .list({ country, condition: 'new', store_id: store.id, limit: 1 })
+      .firstPage();
+    for (const row of rows.data) {
       const variant = await client.variants.get(row.variant_id);
       expect(variant.variant_id).toBe(row.variant_id);
       expect(variant.reviews.listing_count).toBeGreaterThanOrEqual(0);

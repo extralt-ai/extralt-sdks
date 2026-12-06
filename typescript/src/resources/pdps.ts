@@ -35,20 +35,20 @@ export class Pdps extends Resource {
     return new BinaryResponse(await this.http.send('export_pdps', { query, ...options }));
   }
 
-  get(id: string, options: CallOptions = {}): Promise<Pdp> {
-    return this.http.request('get_pdp', { path: { id }, ...options });
+  get(pdpId: string, options: CallOptions = {}): Promise<Pdp> {
+    return this.http.request('get_pdp', { path: { pdp_id: pdpId }, ...options });
   }
 
   /**
    * Lists the bodies a PDP was read from, without their text: the page as fetched, each store API
    * response by name, or an Import's record.
    */
-  listRaw(id: string, options: CallOptions = {}): Promise<PdpBodyList> {
-    return this.http.request('list_pdp_raw', { path: { id }, ...options });
+  listRaw(pdpId: string, options: CallOptions = {}): Promise<PdpBodyList> {
+    return this.http.request('list_pdp_raw', { path: { pdp_id: pdpId }, ...options });
   }
 
   /** One body read for a PDP, by the name `listRaw()` lists it under, such as `page`. */
-  getRaw(id: string, name: string, options: CallOptions = {}): Promise<PdpRaw> {
-    return this.http.request('get_pdp_raw', { path: { id, name }, ...options });
+  getRaw(pdpId: string, name: string, options: CallOptions = {}): Promise<PdpRaw> {
+    return this.http.request('get_pdp_raw', { path: { pdp_id: pdpId, name }, ...options });
   }
 }

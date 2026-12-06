@@ -97,19 +97,26 @@ CALLS: dict[str, Call] = {
     "get_facets": lambda c: c.facets.get(country="US", condition="new", limit=20),
     "get_activity": lambda c: c.activity.get(from_=START, bucket="day"),
     "list_activity_events": lambda c: c.activity.events(
-        from_="2026-01-01T00:00:00Z", to="2026-01-08T00:00:00Z", kind="price_decrease", limit=5
-    ),
+        from_="2026-01-01T00:00:00Z",
+        to="2026-01-08T00:00:00Z",
+        kind="price_decrease",
+        limit=5,
+        cursor="c",
+    ).first_page(),
     "search_entities": lambda c: c.entities.search(kind="listing", search="shoe"),
     "list_changes": lambda c: c.changes.list(
-        window="1d",
-        to=START,
+        from_=START,
+        to=START + dt.timedelta(days=30),
         event="price_changed",
         exclude_added=True,
         condition="unknown",
         limit=50,
     ).first_page(),
-    "list_market_variants": lambda c: c.markets.list(
-        country="US", sort="lowest_price_asc", limit=25
+    "list_products": lambda c: c.products.list(
+        country="US", brand="Northwind", sort="lowest_price_asc", limit=25
+    ).first_page(),
+    "list_variants": lambda c: c.variants.list(
+        product_id="233680273479376896", sort="median_price_desc", limit=25
     ).first_page(),
     "get_variant": lambda c: c.variants.get("9007199254740993"),
     "list_variant_offers": lambda c: c.variants.offers("1", limit=25),

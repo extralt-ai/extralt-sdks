@@ -66,14 +66,16 @@ class AsyncImports(AsyncResource):
         )
 
     @operation("get_import")
-    async def get(self, id: str, *, timeout: float | None = None) -> Import:
-        return await self._call("get_import", Import, path_params={"id": id}, timeout=timeout)
+    async def get(self, import_id: str, *, timeout: float | None = None) -> Import:
+        return await self._call(
+            "get_import", Import, path_params={"import_id": import_id}, timeout=timeout
+        )
 
     async def wait(
-        self, id: str, *, timeout: float | None = None, poll_interval: float | None = None
+        self, import_id: str, *, timeout: float | None = None, poll_interval: float | None = None
     ) -> Import:
         """Waits until the Import is completed. Raises `JobFailedError` if it failed."""
-        return await self._wait(IMPORT, id, timeout=timeout, poll_interval=poll_interval)
+        return await self._wait(IMPORT, import_id, timeout=timeout, poll_interval=poll_interval)
 
 
 async def _read_chunks(path: Path) -> AsyncIterator[bytes]:
