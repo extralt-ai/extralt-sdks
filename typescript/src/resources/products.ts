@@ -7,9 +7,9 @@ import type { ProductMarket } from '../generated/openapi.js';
 export class Products extends Resource {
   /**
    * Current Products, one row per country and currency their Variants are offered in, with their
-   * Variant count, lowest and highest prices and Store count. Pass `product_id`, or `country`
-   * with at least one of `category_id`, `brand` and `store_id`. Every page carries the full-scope
-   * `count`, `variant_count` and `unmatched_sku_count`.
+   * Variant count, lowest and highest prices and Store count. Pass `product_id` or `country`; the
+   * other filters narrow the list. Every page carries the full-scope `count`, `variant_count` and
+   * `unmatched_sku_count`.
    */
   list(
     query: QueryParams<'list_products'> = {},

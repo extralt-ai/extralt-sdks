@@ -501,7 +501,16 @@ class FacetOption(BaseModel):
     key: Annotated[str, Field(examples=["aa-8-8"])]
     label: Annotated[str, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
     offers: Annotated[int, Field(ge=0)]
+    """
+    The option's current offers of matched SKUs, only the passed `store_id`'s when one is.
+    In `variants`, those of the Variant's market with the most.
+    """
     variants: Annotated[int, Field(ge=0)]
+    """
+    The option's Variants, each once per currency and condition it is offered in, as
+    `/v1/variants` lists them: with `condition` passed, the `count` of `/v1/variants` for
+    this option under the same filters. 1 in `variants`.
+    """
 
 
 class Facets(BaseModel):
@@ -1169,6 +1178,66 @@ class ReviewSignal(BaseModel):
     """
 
 
+class RunCreditEstimate(BaseModel):
+    """
+    What a Run's PDPs cost, in credits, each at the new price unless the organization has a
+    Listing of its product, a removed one included. A page that yields no PDP costs nothing.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    max: Annotated[int, Field(ge=0)]
+    """
+    With a PDP of every product to prove.
+    """
+    min: Annotated[int, Field(ge=0)]
+    """
+    The PDPs of `listings`.
+    """
+
+
+class RunLeftOutStartUrl(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    reason: Annotated[
+        str, Field(examples=["Its page shows neither a product nor a list of products"])
+    ]
+    url: Annotated[str, Field(examples=["https://www.example-store.com/products/trail-runner-2"])]
+
+
+class RunListingCount(BaseModel):
+    """
+    What a Run of the whole store, with no budget, on a crawler that reads the store's platform
+    API, counts of its catalog before it reads a product page. Its products add up to
+    `products`. A restart keeps the count.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    credits: RunCreditEstimate | None
+    left_out: Annotated[int, Field(ge=0)]
+    """
+    Products the Run leaves out: unpublished, missing or unproven.
+    """
+    listings: Annotated[int, Field(ge=0)]
+    """
+    Products the Run saves as Listings without proving their own page first: those the
+    store lists or publishes, or that a test of their kind of product admitted.
+    """
+    products: Annotated[int, Field(ge=0)]
+    """
+    Products in the store's catalog.
+    """
+    to_prove: Annotated[int, Field(ge=0)]
+    """
+    Products the Run proves on their own page before saving them; each is a Listing only if
+    its page shows it.
+    """
+
+
 class RunRestartParams(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -1353,7 +1422,6 @@ class VariantHistoryPoint(BaseModel):
     """
     available_offer_count: Annotated[int, Field(ge=0)]
     available_store_count: Annotated[int, Field(ge=0)]
-    country: CountryCode
     currency: CurrencyCode
     highest_price: PriceAmount | None
     historical_low: PriceAmount | None
@@ -1381,7 +1449,6 @@ class VariantHistoryScope(BaseModel):
     """
     Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
     """
-    country: CountryCode
     currency: CurrencyCode
     from_: Annotated[AwareDatetime, Field(alias="from", examples=["2026-09-28T08:14:03Z"])]
     interval: HistoryInterval
@@ -1948,7 +2015,7 @@ class OfferPage(BaseModel):
     data: list[Offer]
     """
     The current offer of each offer series of the Variant's SKUs, available first, then by
-    price within each country.
+    price.
     """
     has_more: bool
     """
@@ -2137,6 +2204,43 @@ class ReviewEvidence(BaseModel):
     """
 
 
+class RunLeftOut(BaseModel):
+    """
+    What a Run's current execution left out so far.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    held_removals: Annotated[int, Field(ge=0)]
+    """
+    The organization's Listings found missing whose removal the Run held: products known to
+    show didn't show enough for it to trust the store's answers. Each waits for its next
+    read.
+    """
+    missing_products: Annotated[int, Field(ge=0)]
+    """
+    Products whose own page the Run's proofs, or earlier ones, found missing.
+    """
+    start_url_reasons: list[RunLeftOutStartUrl]
+    """
+    The first 20 of them, each with its reason.
+    """
+    start_urls: Annotated[int, Field(ge=0)]
+    """
+    Start URLs the Run doesn't read.
+    """
+    unproven_products: Annotated[int, Field(ge=0)]
+    """
+    Products whose own page no proof could judge, and that no test of their kind of product
+    admitted: the store turned the proofs away, or the test couldn't conclude.
+    """
+    unpublished_products: Annotated[int, Field(ge=0)]
+    """
+    Products the store doesn't publish, on a storefront its platform renders.
+    """
+
+
 class RunPage(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -2274,6 +2378,11 @@ class Variant(BaseModel):
     brand: Annotated[str, Field(examples=["Northwind"])]
     category_id: Annotated[str, Field(examples=["aa-8-8"])]
     category_path: Annotated[str, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
+    country: CountryCode
+    """
+    The country of the Stores whose SKUs the Variant and its Product hold: identity is a
+    country's, so the same product sold in two countries is two Products.
+    """
     gtins: Annotated[list[str], Field(examples=[["00196153234567"]])]
     """
     GTIN-14s and manufacturer part numbers observed on the Variant's SKUs.
@@ -2702,6 +2811,8 @@ class Run(BaseModel):
     """
     id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
     in_queue: Annotated[int, Field(ge=0)]
+    left_out: RunLeftOut | None
+    listing_count: RunListingCount | None
     name: Annotated[str, Field(examples=["example-store.com-US_4"])]
     new_pdps: Annotated[int, Field(examples=[40], ge=0)]
     """

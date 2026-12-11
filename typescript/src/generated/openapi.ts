@@ -359,9 +359,8 @@ export interface paths {
          * List Products
          * @description List the current market of each Product, one row per country and currency one of its
          *     Variants is offered in, from the markets of its Variants there: their count, lowest and
-         *     highest prices and the Stores offering any of them. Pass `product_id`, or pass `country`
-         *     with at least one of `category_id`, `brand` and `store_id`; blank values count as absent.
-         *     With `product_id`, the other filters are optional and narrow its markets.
+         *     highest prices and the Stores offering any of them. Pass `product_id` or `country`; the
+         *     other filters are optional and narrow the list, and blank values count as absent.
          */
         get: operations["list_products"];
         put?: never;
@@ -620,9 +619,8 @@ export interface paths {
         /**
          * List Variants
          * @description List the current market of each Variant, one row per country and currency, with its prices
-         *     and Store coverage. Pass `product_id`, or pass `country` with at least one of
-         *     `category_id`, `brand` and `store_id`; blank values count as absent. With `product_id`, the
-         *     other filters are optional and narrow its Variants' markets.
+         *     and Store coverage. Pass `product_id` or `country`; the other filters are optional and
+         *     narrow the list, and blank values count as absent.
          */
         get: operations["list_variants"];
         put?: never;
@@ -2507,9 +2505,18 @@ export interface components {
             key: string;
             /** @example Apparel & Accessories > Shoes > Sneakers */
             label: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description The option's current offers of matched SKUs, only the passed `store_id`'s when one is.
+             *     In `variants`, those of the Variant's market with the most.
+             */
             offers: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description The option's Variants, each once per currency and condition it is offered in, as
+             *     `/v1/variants` lists them: with `condition` passed, the `count` of `/v1/variants` for
+             *     this option under the same filters. 1 in `variants`.
+             */
             variants: number;
         };
         Facets: {
@@ -2695,7 +2702,7 @@ export interface components {
         OfferPage: {
             /**
              * @description The current offer of each offer series of the Variant's SKUs, available first, then by
-             *     price within each country.
+             *     price.
              */
             data: components["schemas"]["Offer"][];
             /** @description More current offers exist than `limit` returned. */
@@ -3873,6 +3880,8 @@ export interface components {
             id: string;
             /** Format: int64 */
             in_queue: number;
+            left_out: components["schemas"]["RunLeftOut"] | null;
+            listing_count: components["schemas"]["RunListingCount"] | null;
             /** @example example-store.com-US_4 */
             name: string;
             /**
@@ -3933,6 +3942,22 @@ export interface components {
              */
             store_id: string;
         };
+        /**
+         * @description What a Run's PDPs cost, in credits, each at the new price unless the organization has a
+         *     Listing of its product, a removed one included. A page that yields no PDP costs nothing.
+         */
+        RunCreditEstimate: {
+            /**
+             * Format: int64
+             * @description With a PDP of every product to prove.
+             */
+            max: number;
+            /**
+             * Format: int64
+             * @description The PDPs of `listings`.
+             */
+            min: number;
+        };
         /** @description A Run event's body. `data` is the Run as `GET /v1/runs/{run_id}` returns it. */
         RunEvent: {
             /**
@@ -3953,6 +3978,75 @@ export interface components {
              * @example run.completed
              */
             type: string;
+        };
+        /** @description What a Run's current execution left out so far. */
+        RunLeftOut: {
+            /**
+             * Format: int64
+             * @description The organization's Listings found missing whose removal the Run held: products known to
+             *     show didn't show enough for it to trust the store's answers. Each waits for its next
+             *     read.
+             */
+            held_removals: number;
+            /**
+             * Format: int64
+             * @description Products whose own page the Run's proofs, or earlier ones, found missing.
+             */
+            missing_products: number;
+            /** @description The first 20 of them, each with its reason. */
+            start_url_reasons: components["schemas"]["RunLeftOutStartUrl"][];
+            /**
+             * Format: int64
+             * @description Start URLs the Run doesn't read.
+             */
+            start_urls: number;
+            /**
+             * Format: int64
+             * @description Products whose own page no proof could judge, and that no test of their kind of product
+             *     admitted: the store turned the proofs away, or the test couldn't conclude.
+             */
+            unproven_products: number;
+            /**
+             * Format: int64
+             * @description Products the store doesn't publish, on a storefront its platform renders.
+             */
+            unpublished_products: number;
+        };
+        RunLeftOutStartUrl: {
+            /** @example Its page shows neither a product nor a list of products */
+            reason: string;
+            /** @example https://www.example-store.com/products/trail-runner-2 */
+            url: string;
+        };
+        /**
+         * @description What a Run of the whole store, with no budget, on a crawler that reads the store's platform
+         *     API, counts of its catalog before it reads a product page. Its products add up to
+         *     `products`. A restart keeps the count.
+         */
+        RunListingCount: {
+            credits: components["schemas"]["RunCreditEstimate"] | null;
+            /**
+             * Format: int64
+             * @description Products the Run leaves out: unpublished, missing or unproven.
+             */
+            left_out: number;
+            /**
+             * Format: int64
+             * @description Products the Run saves as Listings without proving their own page first: those the
+             *     store lists or publishes, or that a test of their kind of product admitted.
+             */
+            listings: number;
+            /**
+             * Format: int64
+             * @description Products in the store's catalog.
+             */
+            products: number;
+            /**
+             * Format: int64
+             * @description Products the Run proves on their own page before saving them; each is a Listing only if
+             *     its page shows it.
+             */
+            to_prove: number;
         };
         RunPage: {
             data: components["schemas"]["RunSummary"][];
@@ -4343,6 +4437,11 @@ export interface components {
             /** @example Apparel & Accessories > Shoes > Sneakers */
             category_path: string;
             /**
+             * @description The country of the Stores whose SKUs the Variant and its Product hold: identity is a
+             *     country's, so the same product sold in two countries is two Products.
+             */
+            country: components["schemas"]["CountryCode"];
+            /**
              * @description GTIN-14s and manufacturer part numbers observed on the Variant's SKUs.
              * @example [
              *       "00196153234567"
@@ -4406,7 +4505,6 @@ export interface components {
          *       "at": "2026-09-29T00:00:00Z",
          *       "available_offer_count": 2,
          *       "available_store_count": 2,
-         *       "country": "US",
          *       "currency": "USD",
          *       "highest_price": "129.99",
          *       "historical_low": "114.99",
@@ -4442,7 +4540,6 @@ export interface components {
             available_offer_count: number;
             /** Format: int64 */
             available_store_count: number;
-            country: components["schemas"]["CountryCode"];
             currency: components["schemas"]["CurrencyCode"];
             highest_price: components["schemas"]["PriceAmount"] | null;
             historical_low: components["schemas"]["PriceAmount"] | null;
@@ -4475,7 +4572,6 @@ export interface components {
              * @example new
              */
             condition: string;
-            country: components["schemas"]["CountryCode"];
             currency: components["schemas"]["CurrencyCode"];
             /**
              * Format: date-time
@@ -4859,7 +4955,11 @@ export type ReviewEvidence = components['schemas']['ReviewEvidence'];
 export type ReviewSignal = components['schemas']['ReviewSignal'];
 export type Run = components['schemas']['Run'];
 export type RunCreateParams = components['schemas']['RunCreateParams'];
+export type RunCreditEstimate = components['schemas']['RunCreditEstimate'];
 export type RunEvent = components['schemas']['RunEvent'];
+export type RunLeftOut = components['schemas']['RunLeftOut'];
+export type RunLeftOutStartUrl = components['schemas']['RunLeftOutStartUrl'];
+export type RunListingCount = components['schemas']['RunListingCount'];
 export type RunPage = components['schemas']['RunPage'];
 export type RunRestartParams = components['schemas']['RunRestartParams'];
 export type RunStatus = components['schemas']['RunStatus'];
@@ -7050,37 +7150,27 @@ export interface operations {
     list_products: {
         parameters: {
             query?: {
-                /**
-                 * @description Only the Products of this brand. Without `product_id`, pass it, `category_id` or
-                 *     `store_id` with `country`.
-                 */
+                /** @description Only the Products of this brand. */
                 brand?: string;
-                /**
-                 * @description Only the Products of this category. Without `product_id`, pass it, `brand` or
-                 *     `store_id` with `country`.
-                 */
+                /** @description Only the Products of this category. */
                 category_id?: string;
                 /** @description Exact physical condition to compare; defaults to new. */
                 condition?: components["schemas"]["OfferCondition"];
-                /**
-                 * @description Only the markets of this country. Required without `product_id`, with at least one of
-                 *     `category_id`, `brand` and `store_id`.
-                 */
+                /** @description Only the markets of this country. Required without `product_id`. */
                 country?: components["schemas"]["CountryCode"];
                 /** @description Opaque forward-only cursor returned as `next_cursor`; keep every filter and sort unchanged. */
                 cursor?: string;
                 limit?: number;
                 /**
-                 * @description Only this Product's markets, in every country and currency the other filters leave.
-                 *     Enough on its own; greater than 0.
+                 * @description Only this Product's markets, in its country and every currency the other filters
+                 *     leave. Enough on its own; greater than 0.
                  */
                 product_id?: string;
                 sort?: components["schemas"]["ProductSort"];
                 /**
                  * @description Keeps the Variants this Store has a current offer of the condition for, whatever its
                  *     availability, and the Products they belong to; prices and counts still cover every
-                 *     Store of the country. Without `product_id`, pass it, `category_id` or `brand` with
-                 *     `country`.
+                 *     Store of the country.
                  */
                 store_id?: string;
             };
@@ -9716,36 +9806,26 @@ export interface operations {
     list_variants: {
         parameters: {
             query?: {
-                /**
-                 * @description Only the Variants of this brand. Without `product_id`, pass it, `category_id` or
-                 *     `store_id` with `country`.
-                 */
+                /** @description Only the Variants of this brand. */
                 brand?: string;
-                /**
-                 * @description Only the Variants of this category. Without `product_id`, pass it, `brand` or
-                 *     `store_id` with `country`.
-                 */
+                /** @description Only the Variants of this category. */
                 category_id?: string;
                 /** @description Exact physical condition to compare; defaults to new. */
                 condition?: components["schemas"]["OfferCondition"];
-                /**
-                 * @description Only the markets of this country. Required without `product_id`, with at least one of
-                 *     `category_id`, `brand` and `store_id`.
-                 */
+                /** @description Only the markets of this country. Required without `product_id`. */
                 country?: components["schemas"]["CountryCode"];
                 /** @description Opaque forward-only cursor returned as `next_cursor`; keep every filter and sort unchanged. */
                 cursor?: string;
                 limit?: number;
                 /**
-                 * @description Only this Product's Variants' markets, in every country and currency the other filters
-                 *     leave. Enough on its own; greater than 0.
+                 * @description Only this Product's Variants' markets, in its country and every currency the other
+                 *     filters leave. Enough on its own; greater than 0.
                  */
                 product_id?: string;
                 sort?: components["schemas"]["VariantSort"];
                 /**
                  * @description Keeps the markets in which this Store has a current offer of the condition, whatever its
-                 *     availability; their prices and counts still cover every Store of the country. Without
-                 *     `product_id`, pass it, `category_id` or `brand` with `country`.
+                 *     availability; their prices and counts still cover every Store of the country.
                  */
                 store_id?: string;
             };
@@ -9992,7 +10072,6 @@ export interface operations {
         parameters: {
             query: {
                 condition: components["schemas"]["OfferCondition"];
-                country: components["schemas"]["CountryCode"];
                 currency: components["schemas"]["CurrencyCode"];
                 /** @description Opaque forward-only cursor; keep the entire scope and sort unchanged. */
                 cursor?: string;
@@ -10244,7 +10323,6 @@ export interface operations {
         parameters: {
             query: {
                 condition: components["schemas"]["OfferCondition"];
-                country: components["schemas"]["CountryCode"];
                 currency: components["schemas"]["CurrencyCode"];
                 /** @description Inclusive start and exclusive end; at most 366 days. */
                 from: string;
