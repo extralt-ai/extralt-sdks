@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0](https://github.com/extralt-ai/extralt-sdks/compare/python-v0.7.0...python-v0.8.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* the 2.5.0 contract: Run listing_count and left_out, Variant country ([#46](https://github.com/extralt-ai/extralt-sdks/issues/46))
+
+### Features
+
+* the 2.5.0 contract: Run listing_count and left_out, Variant country ([#46](https://github.com/extralt-ai/extralt-sdks/issues/46)) ([7c2e02d](https://github.com/extralt-ai/extralt-sdks/commit/7c2e02d232b0d7600b8162b499b88e60129e2859))
+
 ## [0.7.0](https://github.com/extralt-ai/extralt-sdks/compare/python-v0.6.0...python-v0.7.0) (2026-12-06)
 
 
