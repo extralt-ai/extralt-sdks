@@ -367,9 +367,8 @@ class AsyncProducts(AsyncResource):
         """Current Products, one row per country and currency their Variants are offered in, with
         their Variant count, lowest and highest prices and Store count.
 
-        Pass `product_id`, or `country` with at least one of `category_id`, `brand` and
-        `store_id`. Every page carries the full-scope `count`, `variant_count` and
-        `unmatched_sku_count`.
+        Pass `product_id` or `country`; the other filters narrow the list. Every page carries
+        the full-scope `count`, `variant_count` and `unmatched_sku_count`.
         """
         return AsyncPaginator(
             self._http,
@@ -408,8 +407,8 @@ class AsyncVariants(AsyncResource):
         """Current Variants, one row per country and currency, with their prices, availability
         and Store coverage.
 
-        Pass `product_id` for one Product's Variants, or `country` with at least one of
-        `category_id`, `brand` and `store_id`.
+        Pass `product_id` for one Product's Variants, or `country`; the other filters narrow
+        the list.
         """
         return AsyncPaginator(
             self._http,
@@ -457,7 +456,6 @@ class AsyncVariants(AsyncResource):
         *,
         from_: Timestamp,
         to: Timestamp,
-        country: CountryCode,
         currency: CurrencyCode,
         condition: OfferCondition,
         listing_id: str | None = None,
@@ -476,7 +474,6 @@ class AsyncVariants(AsyncResource):
             params={
                 "from": from_,
                 "to": to,
-                "country": country,
                 "currency": currency,
                 "condition": condition,
                 "listing_id": listing_id,
@@ -494,7 +491,6 @@ class AsyncVariants(AsyncResource):
         *,
         from_: Timestamp,
         to: Timestamp,
-        country: CountryCode,
         currency: CurrencyCode,
         condition: OfferCondition,
         listing_id: str | None = None,
@@ -509,7 +505,6 @@ class AsyncVariants(AsyncResource):
             params={
                 "from": from_,
                 "to": to,
-                "country": country,
                 "currency": currency,
                 "condition": condition,
                 "listing_id": listing_id,

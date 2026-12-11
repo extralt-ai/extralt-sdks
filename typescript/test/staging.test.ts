@@ -153,12 +153,12 @@ describe.runIf(enabled)('staging', () => {
     for (const row of rows.data) {
       const variant = await client.variants.get(row.variant_id);
       expect(variant.variant_id).toBe(row.variant_id);
+      expect(variant.country).toBe(row.country);
       expect(variant.reviews.listing_count).toBeGreaterThanOrEqual(0);
       await client.variants.offers(row.variant_id, { limit: 5 });
       const scope = {
         from: daysAgo(30),
         to: now.toISOString(),
-        country: row.country,
         currency: row.currency,
         condition: row.condition as OfferCondition,
       };

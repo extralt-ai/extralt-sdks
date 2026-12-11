@@ -138,6 +138,7 @@ def test_reads_explore(client: Extralt) -> None:
     for row in rows.first_page().data:
         variant = client.variants.get(row.variant_id)
         assert variant.variant_id == row.variant_id
+        assert variant.country == row.country
         assert variant.reviews.listing_count >= 0
         offers = client.variants.offers(row.variant_id, limit=5)
         assert len(offers.data) <= 5
@@ -146,7 +147,6 @@ def test_reads_explore(client: Extralt) -> None:
             row.variant_id,
             from_=month_ago,
             to=now,
-            country=row.country,
             currency=row.currency,
             condition="new",
         )
@@ -155,7 +155,6 @@ def test_reads_explore(client: Extralt) -> None:
             row.variant_id,
             from_=month_ago,
             to=now,
-            country=row.country,
             currency=row.currency,
             condition="new",
             limit=10,

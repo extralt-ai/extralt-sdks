@@ -13,8 +13,8 @@ import type {
 export class Variants extends Resource {
   /**
    * Current Variants, one row per country and currency, with their prices, availability and Store
-   * coverage. Pass `product_id` for one Product's Variants, or `country` with at least one of
-   * `category_id`, `brand` and `store_id`.
+   * coverage. Pass `product_id` for one Product's Variants, or `country`; the other filters narrow
+   * the list.
    */
   list(
     query: QueryParams<'list_variants'> = {},

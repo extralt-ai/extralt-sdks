@@ -84,7 +84,6 @@ const CALLS: Record<string, Call> = {
       .history('1', {
         from: START,
         to: LATER,
-        country: 'US',
         currency: 'USD',
         condition: 'new',
         interval: 'raw',
@@ -94,7 +93,6 @@ const CALLS: Record<string, Call> = {
     c.variants.priceSeries('1', {
       from: START,
       to: LATER,
-      country: 'US',
       currency: 'USD',
       condition: 'new',
     }),

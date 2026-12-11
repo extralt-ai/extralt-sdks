@@ -2854,11 +2854,13 @@
             "type": "string"
           },
           "offers": {
+            "description": "The option's current offers of matched SKUs, only the passed `store_id`'s when one is.\nIn `variants`, those of the Variant's market with the most.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
           },
           "variants": {
+            "description": "The option's Variants, each once per currency and condition it is offered in, as\n`/v1/variants` lists them: with `condition` passed, the `count` of `/v1/variants` for\nthis option under the same filters. 1 in `variants`.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
@@ -3383,7 +3385,7 @@
       "OfferPage": {
         "properties": {
           "data": {
-            "description": "The current offer of each offer series of the Variant's SKUs, available first, then by\nprice within each country.",
+            "description": "The current offer of each offer series of the Variant's SKUs, available first, then by\nprice.",
             "items": {
               "$ref": "#/components/schemas/Offer"
             },
@@ -6083,6 +6085,28 @@
             "minimum": 0,
             "type": "integer"
           },
+          "left_out": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunLeftOut",
+                "description": "What the Run's current execution left out so far, which a restart clears; `null` for a\nRun whose crawler reports none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "listing_count": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunListingCount",
+                "description": "What the Run counted of the store's catalog before reading it; `null` until it states\none, and for a Run that doesn't."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "examples": [
               "example-store.com-US_4"
@@ -6185,7 +6209,9 @@
           "pdps",
           "new_pdps",
           "in_queue",
-          "created_at"
+          "created_at",
+          "listing_count",
+          "left_out"
         ],
         "type": "object"
       },
@@ -6216,6 +6242,28 @@
         },
         "required": [
           "store_id"
+        ],
+        "type": "object"
+      },
+      "RunCreditEstimate": {
+        "description": "What a Run's PDPs cost, in credits, each at the new price unless the organization has a\nListing of its product, a removed one included. A page that yields no PDP costs nothing.",
+        "properties": {
+          "max": {
+            "description": "With a PDP of every product to prove.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "min": {
+            "description": "The PDPs of `listings`.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min",
+          "max"
         ],
         "type": "object"
       },
@@ -6259,6 +6307,126 @@
           "type",
           "created_at",
           "data"
+        ],
+        "type": "object"
+      },
+      "RunLeftOut": {
+        "description": "What a Run's current execution left out so far.",
+        "properties": {
+          "held_removals": {
+            "description": "The organization's Listings found missing whose removal the Run held: products known to\nshow didn't show enough for it to trust the store's answers. Each waits for its next\nread.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "missing_products": {
+            "description": "Products whose own page the Run's proofs, or earlier ones, found missing.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "start_url_reasons": {
+            "description": "The first 20 of them, each with its reason.",
+            "items": {
+              "$ref": "#/components/schemas/RunLeftOutStartUrl"
+            },
+            "type": "array"
+          },
+          "start_urls": {
+            "description": "Start URLs the Run doesn't read.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unproven_products": {
+            "description": "Products whose own page no proof could judge, and that no test of their kind of product\nadmitted: the store turned the proofs away, or the test couldn't conclude.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unpublished_products": {
+            "description": "Products the store doesn't publish, on a storefront its platform renders.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unproven_products",
+          "unpublished_products",
+          "missing_products",
+          "held_removals",
+          "start_urls",
+          "start_url_reasons"
+        ],
+        "type": "object"
+      },
+      "RunLeftOutStartUrl": {
+        "properties": {
+          "reason": {
+            "examples": [
+              "Its page shows neither a product nor a list of products"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "examples": [
+              "https://www.example-store.com/products/trail-runner-2"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "RunListingCount": {
+        "description": "What a Run of the whole store, with no budget, on a crawler that reads the store's platform\nAPI, counts of its catalog before it reads a product page. Its products add up to\n`products`. A restart keeps the count.",
+        "properties": {
+          "credits": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunCreditEstimate",
+                "description": "What their PDPs cost, in credits; `null` when the Run's PDPs aren't charged."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "left_out": {
+            "description": "Products the Run leaves out: unpublished, missing or unproven.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "listings": {
+            "description": "Products the Run saves as Listings without proving their own page first: those the\nstore lists or publishes, or that a test of their kind of product admitted.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "products": {
+            "description": "Products in the store's catalog.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "to_prove": {
+            "description": "Products the Run proves on their own page before saving them; each is a Listing only if\nits page shows it.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "products",
+          "listings",
+          "to_prove",
+          "left_out",
+          "credits"
         ],
         "type": "object"
       },
@@ -7211,6 +7379,10 @@
             ],
             "type": "string"
           },
+          "country": {
+            "$ref": "#/components/schemas/CountryCode",
+            "description": "The country of the Stores whose SKUs the Variant and its Product hold: identity is a\ncountry's, so the same product sold in two countries is two Products."
+          },
           "gtins": {
             "description": "GTIN-14s and manufacturer part numbers observed on the Variant's SKUs.",
             "examples": [
@@ -7308,6 +7480,7 @@
           "attributes",
           "variant_id",
           "product_id",
+          "country",
           "title",
           "options",
           "product_title",
@@ -7357,7 +7530,6 @@
             "at": "2026-09-29T00:00:00Z",
             "available_offer_count": 2,
             "available_store_count": 2,
-            "country": "US",
             "currency": "USD",
             "highest_price": "129.99",
             "historical_low": "114.99",
@@ -7400,9 +7572,6 @@
             "format": "int64",
             "minimum": 0,
             "type": "integer"
-          },
-          "country": {
-            "$ref": "#/components/schemas/CountryCode"
           },
           "currency": {
             "$ref": "#/components/schemas/CurrencyCode"
@@ -7513,7 +7682,6 @@
         "required": [
           "at",
           "observation_id",
-          "country",
           "currency",
           "lowest_price",
           "median_price",
@@ -7549,9 +7717,6 @@
               "good",
               "acceptable"
             ]
-          },
-          "country": {
-            "$ref": "#/components/schemas/CountryCode"
           },
           "currency": {
             "$ref": "#/components/schemas/CurrencyCode"
@@ -7592,7 +7757,6 @@
         "required": [
           "variant_id",
           "listing_id",
-          "country",
           "currency",
           "condition",
           "from",
@@ -8228,7 +8392,7 @@
   "info": {
     "description": "Stable v1 API for product data extraction and ecommerce intelligence. Authentication is required for every API endpoint using an organization-bound Bearer API key. Mutating create/restart operations require an Idempotency-Key header.\n\nCompatible agents can use the same customer-facing capabilities through [Extralt MCP](https://extralt.com/docs/guides/using-mcp). MCP authenticates with the same API keys and publishes tool schemas separately from this REST contract.\n\n[Back to extralt.com](https://extralt.com)",
     "title": "Extralt API",
-    "version": "2.3.0"
+    "version": "2.4.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -12520,7 +12684,7 @@
     },
     "/v1/products": {
       "get": {
-        "description": "List the current market of each Product, one row per country and currency one of its\nVariants is offered in, from the markets of its Variants there: their count, lowest and\nhighest prices and the Stores offering any of them. Pass `product_id`, or pass `country`\nwith at least one of `category_id`, `brand` and `store_id`; blank values count as absent.\nWith `product_id`, the other filters are optional and narrow its markets.",
+        "description": "List the current market of each Product, one row per country and currency one of its\nVariants is offered in, from the markets of its Variants there: their count, lowest and\nhighest prices and the Stores offering any of them. Pass `product_id` or `country`; the\nother filters are optional and narrow the list, and blank values count as absent.",
         "operationId": "list_products",
         "parameters": [
           {
@@ -12556,7 +12720,7 @@
             }
           },
           {
-            "description": "Only the markets of this country. Required without `product_id`, with at least one of\n`category_id`, `brand` and `store_id`.",
+            "description": "Only the markets of this country. Required without `product_id`.",
             "in": "query",
             "name": "country",
             "required": false,
@@ -12574,7 +12738,7 @@
             }
           },
           {
-            "description": "Only the Products of this category. Without `product_id`, pass it, `brand` or\n`store_id` with `country`.",
+            "description": "Only the Products of this category.",
             "in": "query",
             "name": "category_id",
             "required": false,
@@ -12586,7 +12750,7 @@
             }
           },
           {
-            "description": "Only the Products of this brand. Without `product_id`, pass it, `category_id` or\n`store_id` with `country`.",
+            "description": "Only the Products of this brand.",
             "in": "query",
             "name": "brand",
             "required": false,
@@ -12598,7 +12762,7 @@
             }
           },
           {
-            "description": "Keeps the Variants this Store has a current offer of the condition for, whatever its\navailability, and the Products they belong to; prices and counts still cover every\nStore of the country. Without `product_id`, pass it, `category_id` or `brand` with\n`country`.",
+            "description": "Keeps the Variants this Store has a current offer of the condition for, whatever its\navailability, and the Products they belong to; prices and counts still cover every\nStore of the country.",
             "in": "query",
             "name": "store_id",
             "required": false,
@@ -12610,7 +12774,7 @@
             }
           },
           {
-            "description": "Only this Product's markets, in every country and currency the other filters leave.\nEnough on its own; greater than 0.",
+            "description": "Only this Product's markets, in its country and every currency the other filters\nleave. Enough on its own; greater than 0.",
             "in": "query",
             "name": "product_id",
             "required": false,
@@ -17259,7 +17423,7 @@
     },
     "/v1/variants": {
       "get": {
-        "description": "List the current market of each Variant, one row per country and currency, with its prices\nand Store coverage. Pass `product_id`, or pass `country` with at least one of\n`category_id`, `brand` and `store_id`; blank values count as absent. With `product_id`, the\nother filters are optional and narrow its Variants' markets.",
+        "description": "List the current market of each Variant, one row per country and currency, with its prices\nand Store coverage. Pass `product_id` or `country`; the other filters are optional and\nnarrow the list, and blank values count as absent.",
         "operationId": "list_variants",
         "parameters": [
           {
@@ -17295,7 +17459,7 @@
             }
           },
           {
-            "description": "Only the markets of this country. Required without `product_id`, with at least one of\n`category_id`, `brand` and `store_id`.",
+            "description": "Only the markets of this country. Required without `product_id`.",
             "in": "query",
             "name": "country",
             "required": false,
@@ -17313,7 +17477,7 @@
             }
           },
           {
-            "description": "Only the Variants of this category. Without `product_id`, pass it, `brand` or\n`store_id` with `country`.",
+            "description": "Only the Variants of this category.",
             "in": "query",
             "name": "category_id",
             "required": false,
@@ -17325,7 +17489,7 @@
             }
           },
           {
-            "description": "Only the Variants of this brand. Without `product_id`, pass it, `category_id` or\n`store_id` with `country`.",
+            "description": "Only the Variants of this brand.",
             "in": "query",
             "name": "brand",
             "required": false,
@@ -17337,7 +17501,7 @@
             }
           },
           {
-            "description": "Keeps the markets in which this Store has a current offer of the condition, whatever its\navailability; their prices and counts still cover every Store of the country. Without\n`product_id`, pass it, `category_id` or `brand` with `country`.",
+            "description": "Keeps the markets in which this Store has a current offer of the condition, whatever its\navailability; their prices and counts still cover every Store of the country.",
             "in": "query",
             "name": "store_id",
             "required": false,
@@ -17349,7 +17513,7 @@
             }
           },
           {
-            "description": "Only this Product's Variants' markets, in every country and currency the other filters\nleave. Enough on its own; greater than 0.",
+            "description": "Only this Product's Variants' markets, in its country and every currency the other\nfilters leave. Enough on its own; greater than 0.",
             "in": "query",
             "name": "product_id",
             "required": false,
@@ -17816,14 +17980,6 @@
               ],
               "format": "date-time",
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "country",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/CountryCode"
             }
           },
           {
@@ -18343,14 +18499,6 @@
               ],
               "format": "date-time",
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "country",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/CountryCode"
             }
           },
           {
