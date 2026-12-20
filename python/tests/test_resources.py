@@ -89,15 +89,15 @@ def test_changes_page_through_groups_keeping_the_first_pages_range() -> None:
         )
 
     groups = client(httpx.MockTransport(handler)).changes.list(
-        from_="2026-01-01T00:00:00Z", to="2026-01-31T00:00:00Z", event="price_changed"
+        from_="2026-01-01T00:00:00Z", to="2026-01-31T00:00:00Z", kind="price_decrease"
     )
     assert [group.observation_id for group in groups] == ["1", "2"]
     assert [dict(params) for params in sent] == [
-        {"from": "2026-01-01T00:00:00Z", "to": "2026-01-31T00:00:00Z", "event": "price_changed"},
+        {"from": "2026-01-01T00:00:00Z", "to": "2026-01-31T00:00:00Z", "kind": "price_decrease"},
         {
             "from": "2026-01-01T00:00:00Z",
             "to": "2026-01-31T00:00:00Z",
-            "event": "price_changed",
+            "kind": "price_decrease",
             "cursor": "2",
         },
     ]

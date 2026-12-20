@@ -133,6 +133,9 @@ is streamed from disk.
 with client.pdps.export(run_id=run.id, format="parquet") as export:
     export.write_to("pdps.parquet")
 
+with client.variants.export(carried_by=store.id, format="jsonl") as export:
+    export.write_to("variants.jsonl")  # a line per Variant and Store
+
 imported = client.imports.create("catalog.csv", store_host="www.example-store.com", country="US")
 ```
 
@@ -141,48 +144,57 @@ when the organization has none. Its crawler stays `none` until `stores.create()`
 
 ## Explore
 
-Explore reads the observed market across Stores: Products and their Variants, offers, Changes,
-Analyses and coverage.
+Explore reads the observed market across Stores: Products and Variants with each Store's prices,
+stock and sales, how the Stores compare, offers and Changes.
 
 ```python
 import datetime as dt
 
-cheapest = client.products.list(
-    country="US", store_id=store.id, sort="lowest_price_asc", limit=10
-).first_page()
-print(cheapest.count, cheapest.variant_count)  # Products and Variants in the whole scope
-for product in cheapest.data:  # one row per Product, country and currency
-    print(product.title, product.lowest_price, product.variant_count, product.store_count)
+facets = client.products.facets()
+print(facets.market, [brand.label for brand in facets.brands])  # the market and its filters
 
-for market in client.variants.list(product_id=product_id, country="US"):
-    print(market.options, market.lowest_price, market.store_count)
+products = client.products.list(carried_by=store.id, compare_from=store.id, sort="gap_desc")
+for product in products:  # the Products the Store carries, its priciest against the market first
+    print(product.title, product.lowest_price, product.gap_percent)
+    for cell in product.stores:  # a cell per Store that offers the Product
+        print(cell.store_id, cell.lowest_price, cell.cheapest_variants, cell.comparable_variants)
+
+for row in client.variants.list(product_id=product_id):
+    for cell in row.stores:  # a cell per Store with a current offer of the Variant
+        print(row.options, cell.store_id, cell.price, cell.on_sale, cell.cheapest)
+
+for summary in client.stores.summary(compare_from=store.id).data:
+    print(summary.host, summary.price_index, summary.cheapest_variants, summary.compared)
 
 variant = client.variants.get(variant_id)
 for offer in client.variants.offers(variant_id).data:
     print(offer.store_host, offer.price)
 
 week_ago = dt.datetime.now(dt.UTC) - dt.timedelta(days=7)
-for group in client.changes.list(from_=week_ago, event="price_changed"):
-    print(group.title, group.count, group.options_shared)  # the Changes of one observation
+print(client.changes.summary(from_=week_ago).totals)  # the week's Changes by kind
+for group in client.changes.list(from_=week_ago, kind="price_decrease,sale_started"):
+    print(group.title, group.kind, group.count, group.change_percent)
     for change in group.members:  # the first 1,000
-        print(change.options, change.before_price, change.after_price)
-
-movements = client.analyses.price_movements(from_=week_ago, country="US", currency="USD")
-print(movements.summary)  # summary, coverage and freshness describe the whole scope
-for group in movements.data:  # up to `limit` groups of evidence rows
-    row = group.members[0]
-    print(row.title, group.count, row.old_price, row.new_price)
-
-coverage = client.coverage.get()
-print(coverage.totals.products, [bucket.label for bucket in coverage.stores])
+        print(change.options, change.before_price, change.after_price, change.still_in_effect)
 ```
 
-Changes and the Analyses' evidence come in groups: the rows that differ only in their options,
-such as a page's price moving for several sizes. A group has its `count` rows, the options they
-all share in `options_shared` and those that vary in `options_varying`, and its first 1,000 rows as
-`members`; `limit` counts groups. `changes.list()` reads at most 30 days from `from_` to `to`
-(now), or one Run's or Import's Changes with `run_id` or `import_id`. A paginator keeps the first
-page's range on later pages.
+A market is one country, condition and currency, and Explore never compares across markets. Pass
+`country`, `condition` and `currency`, or leave them out for the market of `product_id`, else the
+organization's market with the most Products at two Stores or more; every answer names the
+market it read as `market`. A row has a cell per Store that offers it, and its figures count
+every Store even when `stores` returns only some cells. Store filters such as `carried_by`,
+`in_stock_at`, `on_sale_at` and `cheapest_at` take comma-separated Store ids, each of which must
+pass. `compare_from` measures every row from one Store: `gap_percent` is its price against the
+other Stores' median, and `below_by` keeps the rows another Store prices at least that percentage
+below it.
+
+Changes come in groups: the Changes one read of a Listing observed that share a kind and, for
+offers, the market, such as a page's price cut for several sizes. A group has its `count`
+Changes, the options they all share in `options_shared` and those that vary in
+`options_varying`, and its first 1,000 Changes as `members`; `limit` counts groups.
+`changes.list()` reads at most 92 days from `from_` to `to` (now), or one Run's or Import's
+Changes with `run_id` or `import_id`, and `changes.summary()` counts them. A paginator keeps the
+first page's range on later pages.
 
 Times are timezone-aware `datetime`s or RFC 3339 strings. `from` is spelled `from_`, since it is
 a Python keyword. Prices, price differences and percentages are `decimal.Decimal`, so they compare

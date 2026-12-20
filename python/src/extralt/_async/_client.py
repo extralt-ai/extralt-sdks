@@ -8,16 +8,7 @@ import httpx
 from .._base import configure_logging, default_headers, resolve_api_key, validate_base_url
 from .._constants import DEFAULT_BASE_URL, DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT
 from ._http import AsyncHTTP
-from .resources.explore import (
-    AsyncActivity,
-    AsyncAnalyses,
-    AsyncChanges,
-    AsyncCoverage,
-    AsyncEntities,
-    AsyncFacets,
-    AsyncProducts,
-    AsyncVariants,
-)
+from .resources.explore import AsyncChanges, AsyncEntities, AsyncProducts, AsyncVariants
 from .resources.imports import AsyncImports
 from .resources.pdps import AsyncPdps
 from .resources.runs import AsyncRuns, AsyncSchedules
@@ -58,12 +49,8 @@ class AsyncExtralt:
         self.pdps = AsyncPdps(self._http)
         self.imports = AsyncImports(self._http)
         self.webhooks = AsyncWebhooks(self._http)
-        self.activity = AsyncActivity(self._http)
-        self.analyses = AsyncAnalyses(self._http)
         self.changes = AsyncChanges(self._http)
-        self.coverage = AsyncCoverage(self._http)
         self.entities = AsyncEntities(self._http)
-        self.facets = AsyncFacets(self._http)
         self.products = AsyncProducts(self._http)
         self.variants = AsyncVariants(self._http)
 

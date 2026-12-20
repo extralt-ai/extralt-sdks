@@ -9,16 +9,7 @@ import httpx
 from .._base import configure_logging, default_headers, resolve_api_key, validate_base_url
 from .._constants import DEFAULT_BASE_URL, DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT
 from ._http import SyncHTTP
-from .resources.explore import (
-    Activity,
-    Analyses,
-    Changes,
-    Coverage,
-    Entities,
-    Facets,
-    Products,
-    Variants,
-)
+from .resources.explore import Changes, Entities, Products, Variants
 from .resources.imports import Imports
 from .resources.pdps import Pdps
 from .resources.runs import Runs, Schedules
@@ -59,12 +50,8 @@ class Extralt:
         self.pdps = Pdps(self._http)
         self.imports = Imports(self._http)
         self.webhooks = Webhooks(self._http)
-        self.activity = Activity(self._http)
-        self.analyses = Analyses(self._http)
         self.changes = Changes(self._http)
-        self.coverage = Coverage(self._http)
         self.entities = Entities(self._http)
-        self.facets = Facets(self._http)
         self.products = Products(self._http)
         self.variants = Variants(self._http)
 

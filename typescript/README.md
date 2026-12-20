@@ -31,7 +31,7 @@ for await (const pdp of client.pdps.list({ run_id: run.id })) {
 
 Each call resolves once its work is done: the Store's crawler is built and the Run has finished
 before the next line runs. A Store is a store's website in one country, named after both, such as
-`example-store.com-US`; every Run, PDP and Analysis names it by that id.
+`example-store.com-US`; every Run, PDP and market cell names it by that id.
 
 ## Configuration
 
@@ -132,6 +132,10 @@ import { pipeline } from 'node:stream/promises';
 const download = await client.pdps.export({ run_id: run.id, format: 'parquet' });
 await pipeline(Readable.fromWeb(download.body), createWriteStream('pdps.parquet'));
 
+// A line per Variant and Store: the Store's cell of each Variant it carries.
+const cells = await client.variants.export({ carried_by: store.id, format: 'jsonl' });
+await pipeline(Readable.fromWeb(cells.body), createWriteStream('variants.jsonl'));
+
 const catalog = await openAsBlob('catalog.csv', { type: 'text/csv' });
 const imported = await client.imports.create(catalog, {
   store_host: 'example-store.com',
@@ -141,21 +145,37 @@ const imported = await client.imports.create(catalog, {
 
 ## Explore
 
-Explore reads the observed market across the organization's Runs and Imports: Stores, Products,
-Variants, Listings and offers, their Changes, and packaged Analyses.
+Explore reads the observed market across Stores: Products and Variants with each Store's prices,
+stock and sales, how the Stores compare, offers and Changes.
 
 ```ts
-const cheapest = await client.products
-  .list({ country: 'US', store_id: store.id, sort: 'lowest_price_asc', limit: 10 })
-  .firstPage();
-console.log(cheapest.count, cheapest.variant_count); // Products and Variants in the whole scope
-for (const product of cheapest.data) {
-  // one row per Product, country and currency
-  console.log(product.title, product.lowest_price, product.variant_count, product.store_count);
+const facets = await client.products.facets();
+console.log(facets.market, facets.brands.map((brand) => brand.label)); // the market and its filters
+
+// The Products the Store carries, its priciest against the market first.
+const products = client.products.list({
+  carried_by: store.id,
+  compare_from: store.id,
+  sort: 'gap_desc',
+});
+for await (const product of products) {
+  console.log(product.title, product.lowest_price, product.gap_percent);
+  for (const cell of product.stores) {
+    // a cell per Store that offers the Product
+    console.log(cell.store_id, cell.lowest_price, cell.cheapest_variants, cell.comparable_variants);
+  }
 }
 
-for await (const market of client.variants.list({ product_id: productId, country: 'US' })) {
-  console.log(market.options, market.lowest_price, market.store_count);
+for await (const row of client.variants.list({ product_id: productId })) {
+  for (const cell of row.stores) {
+    // a cell per Store with a current offer of the Variant
+    console.log(row.options, cell.store_id, cell.price, cell.on_sale, cell.cheapest);
+  }
+}
+
+const { data: stores } = await client.stores.summary({ compare_from: store.id });
+for (const summary of stores) {
+  console.log(summary.host, summary.price_index, summary.cheapest_variants, summary.compared);
 }
 
 const variant = await client.variants.get(variantId);
@@ -165,34 +185,35 @@ for (const offer of offers.data) {
 }
 
 const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
-for await (const group of client.changes.list({ from: weekAgo, event: 'price_changed' })) {
-  console.log(group.title, group.count, group.options_shared); // the Changes of one observation
+console.log((await client.changes.summary({ from: weekAgo })).totals); // the week's Changes by kind
+for await (const group of client.changes.list({
+  from: weekAgo,
+  kind: 'price_decrease,sale_started',
+})) {
+  console.log(group.title, group.kind, group.count, group.change_percent);
   for (const change of group.members) {
-    console.log(change.options, change.before_price, change.after_price); // the first 1,000
+    // the first 1,000
+    console.log(change.options, change.before_price, change.after_price, change.still_in_effect);
   }
 }
-
-const movements = await client.analyses.priceMovements({
-  from: weekAgo,
-  country: 'US',
-  currency: 'USD',
-  limit: 50,
-});
-console.log(movements.summary, movements.coverage, movements.freshness); // the whole scope
-for (const group of movements.data) {
-  const [row] = group.members; // the first `limit` groups of evidence rows
-  console.log(row?.title, group.count, row?.old_price, row?.new_price);
-}
-
-const coverage = await client.coverage.get();
-console.log(coverage.totals.products, coverage.totals.listings);
 ```
 
-Changes and the Analyses' evidence come in groups: the rows that differ only in their options,
-such as a page's price moving for several sizes. A group has its `count` rows, the options they
-all share in `options_shared` and those that vary in `options_varying`, and its first 1,000 rows as
-`members`; `limit` counts groups. `changes.list()` reads at most 30 days from `from` to `to`
-(now), or one Run's or Import's Changes with `run_id` or `import_id`. A paginator keeps the first
+A market is one country, condition and currency, and Explore never compares across markets. Pass
+`country`, `condition` and `currency`, or leave them out for the market of `product_id`, else the
+organization's market with the most Products at two Stores or more; every answer names the
+market it read as `market`. A row has a cell per Store that offers it, and its figures count
+every Store even when `stores` returns only some cells. Store filters such as `carried_by`,
+`in_stock_at`, `on_sale_at` and `cheapest_at` take comma-separated Store ids, each of which must
+pass. `compare_from` measures every row from one Store: `gap_percent` is its price against the
+other Stores' median, and `below_by` keeps the rows another Store prices at least that percentage
+below it.
+
+Changes come in groups: the Changes one read of a Listing observed that share a kind and, for
+offers, the market, such as a page's price cut for several sizes. A group has its `count`
+Changes, the options they all share in `options_shared` and those that vary in
+`options_varying`, and its first 1,000 Changes as `members`; `limit` counts groups.
+`changes.list()` reads at most 92 days from `from` to `to` (now), or one Run's or Import's Changes
+with `run_id` or `import_id`, and `changes.summary()` counts them. A paginator keeps the first
 page's range on later pages.
 
 Times are RFC 3339 strings, such as `new Date().toISOString()`. Prices, price differences and

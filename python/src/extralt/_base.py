@@ -8,6 +8,7 @@ import platform
 import random
 import time
 from collections.abc import Mapping
+from decimal import Decimal
 from typing import Any, Literal
 from urllib.parse import quote
 
@@ -77,6 +78,8 @@ def query_params(params: Mapping[str, Any] | None) -> dict[str, Any]:
             result[name] = "true" if value else "false"
         elif isinstance(value, dt.datetime):
             result[name] = value.isoformat()
+        elif isinstance(value, Decimal):
+            result[name] = format(value, "f")
         else:
             result[name] = value
     return result
