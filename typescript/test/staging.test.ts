@@ -5,7 +5,7 @@
  * mocked tests cover those requests.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Extralt, type OfferCondition } from '../src/index.js';
+import { Extralt } from '../src/index.js';
 
 const enabled = process.env.EXTRALT_STAGING === '1' && Boolean(process.env.EXTRALT_API_KEY);
 
@@ -53,8 +53,8 @@ describe.runIf(enabled)('staging', () => {
       .filter((run) => run.finished && run.pdps > 0)
       .sort((a, b) => a.pdps - b.pdps);
     if (!run) return skip('the staging organization has no finished Run with PDPs');
-    const changes = await client.changes.list({ run_id: run.id, summary_only: true }).firstPage();
-    expect(changes.change_count).toBeGreaterThanOrEqual(0);
+    const changes = await client.changes.summary({ run_id: run.id });
+    for (const total of changes.totals) expect(total.count).toBeGreaterThan(0);
 
     const count = await client.pdps.count({ run_id: run.id });
     const page = await client.pdps.list({ run_id: run.id, limit: 10 }).firstPage();
@@ -70,104 +70,72 @@ describe.runIf(enabled)('staging', () => {
     expect(lines).toHaveLength(count);
   });
 
-  it('reads Explore', { timeout: 300_000 }, async () => {
+  it('reads Changes', async () => {
     const now = new Date();
-    const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
-    expect((await client.coverage.get()).totals.stores).toBeGreaterThanOrEqual(0);
-    const activity = await client.activity.get({ from: daysAgo(7), bucket: 'day' });
-    expect(activity.buckets.length).toBeGreaterThanOrEqual(7);
-    const events = await client.activity
-      .events({ from: daysAgo(7), kind: 'price_decrease', limit: 3 })
-      .firstPage();
-    expect(events.data.length).toBeLessThanOrEqual(3);
-    const changes = await client.changes
-      .list({ from: daysAgo(7), to: now.toISOString(), summary_only: true })
-      .firstPage();
-    expect(changes.data).toEqual([]);
-    expect(changes.next_cursor).toBeNull();
-    expect(changes.count).toBeGreaterThanOrEqual(0);
-    expect(changes.change_count).toBeGreaterThanOrEqual(0);
-
-    const stores = (await client.stores.list({ limit: 50 }).firstPage()).data.filter(
-      (store) => store.state?.currencies.length,
-    );
-    const store = stores[0];
-    if (!store) return;
-    const { country } = store;
-    const currency = store.state?.currencies[0] as string;
-    const match = await client.entities.search({ kind: 'store', id: store.id });
-    expect(match.data.map((option) => option.id)).toEqual([store.id]);
-    expect((await client.facets.get({ country })).countries.length).toBeGreaterThan(0);
-
-    const position = await client.analyses.pricePosition({
-      reference_store_id: store.id,
-      country,
-      currency,
-      limit: 5,
-    });
-    expect(position.analysis_id).toBe('price_position');
-    const movements = await client.analyses.priceMovements({
-      from: daysAgo(7),
-      country,
-      currency,
-      store_id: store.id,
-      limit: 5,
-    });
-    expect(movements.analysis_id).toBe('price_movements');
-    const availability = await client.analyses.availabilityChanges({
-      from: daysAgo(7),
-      country,
-      store_id: store.id,
-      limit: 5,
-    });
-    expect(availability.analysis_id).toBe('availability_changes');
-    const other = stores.find((s) => s.country === country && s.id !== store.id);
-    if (other) {
-      const overlap = await client.analyses.assortmentOverlap({
-        reference_store_id: store.id,
-        comparison_store_id: other.id,
-        country,
-        limit: 5,
-      });
-      expect(overlap.analysis_id).toBe('assortment_overlap');
+    const range = {
+      from: new Date(now.getTime() - 7 * 86_400_000).toISOString(),
+      to: now.toISOString(),
+    };
+    const summary = await client.changes.summary({ ...range, group_by: 'day', limit: 3 });
+    expect(summary.group_by).toBe('day');
+    expect(summary.groups.length).toBeLessThanOrEqual(3);
+    expect(summary.group_count).toBeGreaterThanOrEqual(summary.groups.length);
+    const page = await client.changes.list({ ...range, limit: 3 }).firstPage();
+    expect(page.data.length).toBeLessThanOrEqual(3);
+    for (const group of page.data) {
+      expect(group.members.length).toBeGreaterThan(0);
+      expect(group.count).toBeGreaterThanOrEqual(group.members.length);
     }
+  });
+
+  // Every call below leaves the market out, so the API picks the same default market for each.
+  it('reads the market', { timeout: 300_000 }, async ({ skip }) => {
+    const facets = await client.products.facets({ limit: 5 });
+    const { market } = facets;
+    if (!market) return skip('the staging organization has no market');
+    expect(facets.countries.length).toBeGreaterThan(0);
+    const summary = await client.stores.summary();
+    expect(summary.market).toEqual(market);
+    const [store] = summary.data;
+    if (!store) return skip("the staging organization's market has no Store");
+    const match = await client.entities.search({ kind: 'store', id: store.store_id });
+    expect(match.data.map((option) => option.id)).toEqual([store.store_id]);
 
     const products = await client.products
-      .list({ country, condition: 'new', store_id: store.id, limit: 1 })
+      .list({ carried_by: store.store_id, limit: 1 })
       .firstPage();
+    expect(products.market).toEqual(market);
     for (const product of products.data) {
-      expect(product.variant_count).toBeGreaterThanOrEqual(1);
+      expect(product.stores.map((cell) => cell.store_id)).toContain(store.store_id);
       const variants = await client.variants
-        .list({
-          product_id: product.product_id,
-          country: product.country,
-          condition: 'new',
-          limit: 1,
-        })
+        .list({ product_id: product.product_id, limit: 1 })
         .firstPage();
       for (const row of variants.data) expect(row.product_id).toBe(product.product_id);
     }
-    const rows = await client.variants
-      .list({ country, condition: 'new', store_id: store.id, limit: 1 })
+
+    const [row] = (await client.variants.list({ carried_by: store.store_id, limit: 1 }).firstPage())
+      .data;
+    if (!row) return skip('the Store has no Variant in its market');
+    const exported = await client.variants.export({ variant_id: row.variant_id, format: 'jsonl' });
+    const lines = (await exported.text()).split('\n').filter(Boolean);
+    expect(lines).toHaveLength(row.stores.length);
+
+    const variant = await client.variants.get(row.variant_id);
+    expect(variant.variant_id).toBe(row.variant_id);
+    expect(variant.reviews.listing_count).toBeGreaterThanOrEqual(0);
+    expect(
+      (await client.variants.offers(row.variant_id, { limit: 5 })).data.length,
+    ).toBeLessThanOrEqual(5);
+    const now = new Date();
+    const range = {
+      from: new Date(now.getTime() - 30 * 86_400_000).toISOString(),
+      to: now.toISOString(),
+    };
+    const series = await client.variants.priceSeries(row.variant_id, range);
+    expect(series.scope.variant_id).toBe(row.variant_id);
+    const history = await client.variants
+      .history(row.variant_id, { ...range, currency: market.currency, limit: 10 })
       .firstPage();
-    for (const row of rows.data) {
-      const variant = await client.variants.get(row.variant_id);
-      expect(variant.variant_id).toBe(row.variant_id);
-      expect(variant.country).toBe(row.country);
-      expect(variant.reviews.listing_count).toBeGreaterThanOrEqual(0);
-      await client.variants.offers(row.variant_id, { limit: 5 });
-      const scope = {
-        from: daysAgo(30),
-        to: now.toISOString(),
-        currency: row.currency,
-        condition: row.condition as OfferCondition,
-      };
-      const series = await client.variants.priceSeries(row.variant_id, scope);
-      expect(series.scope.variant_id).toBe(row.variant_id);
-      const history = await client.variants
-        .history(row.variant_id, { ...scope, limit: 10 })
-        .firstPage();
-      expect(history.data.length).toBeLessThanOrEqual(10);
-    }
+    expect(history.data.length).toBeLessThanOrEqual(10);
   });
 });

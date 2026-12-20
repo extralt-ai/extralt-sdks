@@ -1,12 +1,8 @@
 import { ExtraltError } from './core/errors.js';
 import { HTTP } from './core/http.js';
 import { type Logger, type LogLevel, levelledLogger, logLevel } from './core/log.js';
-import { ActivityResource } from './resources/activity.js';
-import { Analyses } from './resources/analyses.js';
 import { Changes } from './resources/changes.js';
-import { Coverage } from './resources/coverage.js';
 import { Entities } from './resources/entities.js';
-import { FacetsResource } from './resources/facets.js';
 import { Imports } from './resources/imports.js';
 import { Pdps } from './resources/pdps.js';
 import { Products } from './resources/products.js';
@@ -58,12 +54,8 @@ export class Extralt {
   readonly pdps: Pdps;
   readonly imports: Imports;
   readonly webhooks: Webhooks;
-  readonly activity: ActivityResource;
-  readonly analyses: Analyses;
   readonly changes: Changes;
-  readonly coverage: Coverage;
   readonly entities: Entities;
-  readonly facets: FacetsResource;
   readonly products: Products;
   readonly variants: Variants;
 
@@ -93,12 +85,8 @@ export class Extralt {
     this.pdps = new Pdps(this.http);
     this.imports = new Imports(this.http);
     this.webhooks = new Webhooks(this.http);
-    this.activity = new ActivityResource(this.http);
-    this.analyses = new Analyses(this.http);
     this.changes = new Changes(this.http);
-    this.coverage = new Coverage(this.http);
     this.entities = new Entities(this.http);
-    this.facets = new FacetsResource(this.http);
     this.products = new Products(this.http);
     this.variants = new Variants(this.http);
   }

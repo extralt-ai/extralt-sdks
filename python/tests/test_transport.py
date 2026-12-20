@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Callable
+from decimal import Decimal
 
 import httpx
 import pytest
@@ -126,6 +128,31 @@ def test_path_parameters_are_escaped() -> None:
 
     client(handler)._http.request("get_run", path_params={"run_id": "a/b c"})
     assert urls == ["https://api.extralt.com/v1/runs/a%2Fb%20c"]
+
+
+def test_query_values_are_sent_as_the_api_spells_them() -> None:
+    sent: list[httpx.QueryParams] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request.url.params)
+        return httpx.Response(200, json={})
+
+    client(handler)._http.request(
+        "list_products",
+        params={
+            "below_by": Decimal("5E+1"),
+            "min_stores": 2,
+            "q": None,
+            "after": dt.datetime(2026, 1, 31, tzinfo=dt.UTC),
+            "flag": False,
+        },
+    )
+    assert dict(sent[0]) == {
+        "below_by": "50",
+        "min_stores": "2",
+        "after": "2026-01-31T00:00:00+00:00",
+        "flag": "false",
+    }
 
 
 def test_retries_connection_failures_then_raises_connection_error() -> None:

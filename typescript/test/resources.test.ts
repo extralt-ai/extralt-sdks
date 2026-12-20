@@ -69,13 +69,13 @@ describe('resources', () => {
     });
     const range = { from: '2026-01-01T00:00:00Z', to: '2026-01-31T00:00:00Z' };
     const observations: string[] = [];
-    for await (const group of extralt.changes.list({ ...range, event: 'price_changed' })) {
+    for await (const group of extralt.changes.list({ ...range, kind: 'price_decrease' })) {
       observations.push(group.observation_id);
     }
     expect(observations).toEqual(['1', '2']);
     expect(queries).toEqual([
-      { ...range, event: 'price_changed' },
-      { ...range, event: 'price_changed', cursor: '2' },
+      { ...range, kind: 'price_decrease' },
+      { ...range, kind: 'price_decrease', cursor: '2' },
     ]);
   });
 

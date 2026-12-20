@@ -100,6 +100,6 @@ jobs:
             --title "feat: sync the API contract" \
             --body "The API contract read from $SOURCE differs from \`openapi.json\`. This brings the new copy and the regenerated sources of both SDKs.
 
-          - A failing coverage test means the API gained an operation that needs an SDK method. Add it to this branch; later syncs keep commits added here.
+          - A failing coverage test means the API gained an operation that needs an SDK method, or a parameter a Python method does not take yet. Add it to this branch; later syncs keep commits added here.
           - Retitle to \`docs:\` when only descriptions or examples changed, so that it is released as a patch.
           - A contract read from staging must not be merged before production serves it."

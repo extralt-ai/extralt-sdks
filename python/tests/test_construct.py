@@ -5,7 +5,7 @@ import json
 from decimal import Decimal
 
 from extralt._construct import construct
-from extralt.types import PricePositionRow, Run, RunPage, RunSummary
+from extralt.types import MarketVariant, Run, RunPage, RunSummary
 
 from . import spec
 
@@ -51,16 +51,18 @@ def test_keeps_additive_api_changes_readable() -> None:
 
 def test_decimal_strings_become_decimals_that_compare_as_numbers() -> None:
     payload = {
-        **spec.example(spec.components()["schemas"]["PricePositionRow"]),
-        "reference_price": "99.00",
-        "lowest_comparison_price": "129.99",
-        "delta_to_lowest": "-30.99",
-        "delta_to_lowest_percent": None,
+        **spec.example(spec.components()["schemas"]["MarketVariant"]),
+        "lowest_price": "99.00",
+        "highest_price": "129.99",
+        "median_price": "114.495",
+        "gap_percent": "-13.53",
     }
-    row = construct(PricePositionRow, payload)
+    row = construct(MarketVariant, payload)
 
-    assert row.reference_price < row.lowest_comparison_price
-    assert row.reference_price - row.lowest_comparison_price == row.delta_to_lowest
-    assert row.delta_to_lowest == Decimal("-30.99")
-    assert row.delta_to_lowest_percent is None
-    assert json.loads(row.model_dump_json())["reference_price"] == "99.00"
+    assert row.lowest_price is not None
+    assert row.highest_price is not None
+    assert row.lowest_price < row.highest_price
+    assert row.highest_price - row.lowest_price == Decimal("30.99")
+    assert row.gap_percent == Decimal("-13.53")
+    assert row.median_price == Decimal("114.495")
+    assert json.loads(row.model_dump_json())["lowest_price"] == "99.00"

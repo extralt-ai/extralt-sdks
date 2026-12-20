@@ -9,263 +9,6 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from typing_extensions import TypeAliasType
 
 
-class ActivityCounts(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    listings_added: Annotated[int, Field(ge=0)]
-    listings_removed: Annotated[int, Field(ge=0)]
-    out_of_stock: Annotated[int, Field(ge=0)]
-    price_decreases: Annotated[int, Field(ge=0)]
-    price_increases: Annotated[int, Field(ge=0)]
-    restocked: Annotated[int, Field(ge=0)]
-
-
-ActivityInterval = TypeAliasType("ActivityInterval", Literal["hour", "day", "week"])
-"""
-UTC time bucket of an activity series; weeks start on Monday.
-"""
-
-
-ActivityKind = TypeAliasType(
-    "ActivityKind",
-    Literal[
-        "price_decrease",
-        "price_increase",
-        "out_of_stock",
-        "restocked",
-        "listing_added",
-        "listing_removed",
-    ],
-)
-"""
-A kind of observed event. The offer kinds are individual offer Changes: a series cut twice
-counts twice. Price movements and Availability changes report net change per series instead.
-"""
-
-
-class ActivityStore(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    counts: ActivityCounts
-    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
-
-
-AnalysisBaseline = TypeAliasType("AnalysisBaseline", Literal["window_start", "reappeared"])
-"""
-Where a series' comparison starts: its state at the window start, or its first observation
-after a reappearance inside the window.
-"""
-
-
-class AnalysisFreshness(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    newest_observed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
-    oldest_observed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
-
-
-class AnalysisIssue(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    code: Annotated[str, Field(examples=["no_reference_variants"])]
-    """
-    Known values: `no_reference_variants`, `no_available_reference_offers`, `insufficient_comparison_stores`, `partial_reference_availability`, `partial_comparison_coverage`, `zero_comparison_median`, `no_offer_series`, `no_repeated_offer_series`, `partial_repeated_coverage`, `no_reference_assortment`, `no_comparison_assortment`, `no_current_availability_evidence`, `no_repeated_availability_series`, `partial_repeated_availability_coverage`. Others may be added.
-    """
-    message: Annotated[str, Field(examples=["The reference Store has no Variants in this scope."])]
-
-
-AnalysisStatus = TypeAliasType("AnalysisStatus", Literal["eligible", "limited", "ineligible"])
-
-
-class AssortmentListingEvidence(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    active_listing_count: Annotated[int, Field(ge=0)]
-    representative_listing_id: Annotated[str, Field(examples=["1780130042449153771"])]
-    representative_url: Annotated[
-        str, Field(examples=["https://www.example-store.com/products/trail-runner-2"])
-    ]
-    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
-
-
-AssortmentMatchLevel = TypeAliasType("AssortmentMatchLevel", Literal["exact_variant"])
-
-
-AssortmentMembership = TypeAliasType(
-    "AssortmentMembership", Literal["shared", "reference_only", "comparison_only"]
-)
-
-
-class AssortmentOverlapCoverage(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    comparison_active_listing_count: Annotated[int, Field(ge=0)]
-    comparison_variant_count: Annotated[int, Field(ge=0)]
-    excluded_removed_listing_count: Annotated[int, Field(ge=0)]
-    reference_active_listing_count: Annotated[int, Field(ge=0)]
-    """
-    Active, fresh Listings with a matched SKU on their page.
-    """
-    reference_variant_count: Annotated[int, Field(ge=0)]
-    stale_excluded_listing_count: Annotated[int, Field(ge=0)]
-    unmatched_sku_count: Annotated[int, Field(ge=0)]
-    """
-    SKUs on their page in the two Stores not matched to a Variant yet, so not compared.
-    """
-
-
-class AssortmentOverlapRow(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    brand: Annotated[str, Field(examples=["Northwind"])]
-    category_id: Annotated[str, Field(examples=["aa-8-8"])]
-    category_path: Annotated[str, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
-    comparison: AssortmentListingEvidence | None
-    membership: AssortmentMembership
-    options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "10"}])]
-    product_id: Annotated[str, Field(examples=["233680273479376896"])]
-    reference: AssortmentListingEvidence | None
-    title: Annotated[str, Field(examples=["Trail Runner 2"])]
-    variant_id: Annotated[str, Field(examples=["233680273479376902"])]
-
-
-class AssortmentOverlapSummary(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    comparison_coverage: float | None
-    comparison_only_variant_count: Annotated[int, Field(ge=0)]
-    jaccard_similarity: float | None
-    reference_coverage: float | None
-    reference_only_variant_count: Annotated[int, Field(ge=0)]
-    shared_variant_count: Annotated[int, Field(ge=0)]
-    union_variant_count: Annotated[int, Field(ge=0)]
-
-
-class AvailabilityChangesCoverage(BaseModel):
-    """
-    State coverage includes every current series, including evidence carried from before the
-    window; transitions use only series with evidence inside the window.
-    """
-
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    comparable_series_count: Annotated[int, Field(ge=0)]
-    """
-    Current series with a baseline and evidence inside the window.
-    """
-    comparable_share: float | None
-    current_series_count: Annotated[int, Field(ge=0)]
-    removed_listing_count: Annotated[int, Field(ge=0)]
-    scoped_listing_count: Annotated[int, Field(ge=0)]
-    scoped_series_count: Annotated[int, Field(ge=0)]
-    single_observation_series_count: Annotated[int, Field(ge=0)]
-    """
-    Current series whose only evidence inside the window is the offer they reappeared with;
-    they have no baseline to compare, as in Price movements.
-    """
-    unobserved_series_count: Annotated[int, Field(ge=0)]
-    """
-    Current series whose latest evidence predates the window.
-    """
-
-
-class AvailabilityChangesSummary(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    available_store_variant_count: Annotated[int, Field(ge=0)]
-    backorder_store_variant_count: Annotated[int, Field(ge=0)]
-    changed_state_series_count: Annotated[int, Field(ge=0)]
-    current_available_series_count: Annotated[int, Field(ge=0)]
-    current_backorder_series_count: Annotated[int, Field(ge=0)]
-    current_preorder_backorder_series_count: Annotated[int, Field(ge=0)]
-    current_preorder_series_count: Annotated[int, Field(ge=0)]
-    current_unavailable_series_count: Annotated[int, Field(ge=0)]
-    current_unknown_series_count: Annotated[int, Field(ge=0)]
-    newly_observed_series_count: Annotated[int, Field(ge=0)]
-    no_offer_store_variant_count: Annotated[int, Field(ge=0)]
-    off_page_store_variant_count: Annotated[int, Field(ge=0)]
-    out_of_stock_series_count: Annotated[int, Field(ge=0)]
-    preorder_backorder_store_variant_count: Annotated[int, Field(ge=0)]
-    preorder_store_variant_count: Annotated[int, Field(ge=0)]
-    reappeared_series_count: Annotated[int, Field(ge=0)]
-    removed_listing_series_count: Annotated[int, Field(ge=0)]
-    removed_offer_series_count: Annotated[int, Field(ge=0)]
-    removed_sku_series_count: Annotated[int, Field(ge=0)]
-    removed_store_variant_count: Annotated[int, Field(ge=0)]
-    restocked_series_count: Annotated[int, Field(ge=0)]
-    unavailable_store_variant_count: Annotated[int, Field(ge=0)]
-    unknown_store_variant_count: Annotated[int, Field(ge=0)]
-
-
-class AvailabilityEvidence(BaseModel):
-    """
-    The evidence of a state: the read of the series' representative offer, else the read or
-    check that ended the series. An offer resolves as the row's SKU, seller and condition at
-    that read.
-    """
-
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    check_id: Annotated[str | None, Field(examples=[None])]
-    """
-    The check; null when the observation is a read.
-    """
-    newest_offer_observed_at: Annotated[
-        AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])
-    ]
-    observation_id: Annotated[str, Field(examples=["8130567201457302311"])]
-    """
-    The read or the check.
-    """
-    observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    """
-    Representative offer acquisition time, or check time when no offer remains.
-    """
-    observed_at_basis: Annotated[str | None, Field(examples=["acquired"])]
-    oldest_offer_observed_at: Annotated[
-        AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])
-    ]
-    pdp_id: Annotated[str | None, Field(examples=["234070802181193728"])]
-    """
-    The read; null when the observation is a check.
-    """
-
-
-AvailabilityState = TypeAliasType(
-    "AvailabilityState",
-    Annotated[
-        Literal[
-            "available",
-            "unavailable",
-            "unknown",
-            "preorder",
-            "backorder",
-            "preorder_backorder",
-            "no_offer",
-            "off_page",
-            "removed",
-            "absent",
-        ],
-        Field(examples=["available"]),
-    ],
-)
-"""
-The stock state of an offer series, or of a Variant at a Store from all its SKUs and offers
-there.
-"""
-
-
 class BrandFilter(BaseModel):
     """
     Brands as Enrich names them, matched regardless of case. Any brand is accepted: one
@@ -320,48 +63,90 @@ class CategoryFilter(BaseModel):
     """
 
 
-class ChangeCount(BaseModel):
+class CellEvidence(BaseModel):
+    """
+    The offer giving a cell its price, or its Store's first offer without one, and the
+    latest read of it.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    listing_id: Annotated[str, Field(examples=["1780130042449153771"])]
+    observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+    pdp_id: Annotated[str, Field(examples=["234070802181193728"])]
+    sku_id: Annotated[str, Field(examples=["6718083383825458800"])]
+    url: Annotated[
+        str | None, Field(examples=["https://www.example-store.com/products/trail-runner-2"])
+    ]
+
+
+ChangeSource = TypeAliasType("ChangeSource", Literal["run", "import"])
+"""
+Who observed a Change: a Run's reads and checks, or an Import's records.
+"""
+
+
+ChangesGroupBy = TypeAliasType("ChangesGroupBy", Literal["store", "category", "brand", "day"])
+"""
+What a summary counts by besides the kind.
+"""
+
+
+class ChangesKindCount(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
     count: Annotated[int, Field(ge=0)]
-    entity: Annotated[str, Field(examples=["offer"])]
+    kind: Annotated[str, Field(examples=["price_decrease"])]
     """
-    What a Change is about: a Listing (a store product page), one of its SKUs (a
-    configuration), or one offer series of a SKU (a seller, currency and condition).
+    What a Change did. The kinds split every Change, so their counts add up to the Changes:
+    price, compare-at and availability moves of an offer series, additions, removals and returns
+    of a Listing, a SKU or a series, and content edits.
 
-    Known values: `listing`, `sku`, `offer`. Others may be added.
-    """
-    event: Annotated[str, Field(examples=["price_changed"])]
-    """
-    Known values: `added`, `removed`, `reappeared`, `price_changed`, `compare_at_price_changed`, `availability_changed`, `content_changed`. Others may be added.
+    Known values: `price_decrease`, `price_increase`, `sale_started`, `sale_ended`, `compare_at_changed`, `out_of_stock`, `back_in_stock`, `availability_changed`, `listing_added`, `listing_removed`, `listing_back`, `sku_added`, `sku_removed`, `sku_back`, `offer_added`, `offer_removed`, `offer_back`, `content_changed`. Others may be added.
     """
 
 
-ChangeEntity = TypeAliasType(
-    "ChangeEntity", Annotated[Literal["listing", "sku", "offer"], Field(examples=["offer"])]
-)
+ChangesSort = TypeAliasType("ChangesSort", Literal["observed_desc", "observed_asc", "largest"])
 """
-What a Change is about: a Listing (a store product page), one of its SKUs (a
-configuration), or one offer series of a SKU (a seller, currency and condition).
+The order of the Changes feed.
 """
 
 
-ChangeEvent = TypeAliasType(
-    "ChangeEvent",
-    Annotated[
-        Literal[
-            "added",
-            "removed",
-            "reappeared",
-            "price_changed",
-            "compare_at_price_changed",
-            "availability_changed",
-            "content_changed",
-        ],
-        Field(examples=["price_changed"]),
-    ],
-)
+class ChangesSummaryGroup(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    count: Annotated[int, Field(ge=0)]
+    key: Annotated[str | None, Field(examples=["example-store.com-US"])]
+    """
+    The Store id, category id, brand in lower-cased words, or day (`2026-01-31`); null for
+    the Changes of Listings whose reading has no category or brand.
+    """
+    kinds: list[ChangesKindCount]
+    """
+    Its Changes by kind, the most first.
+    """
+    label: Annotated[str | None, Field(examples=["example-store.com"])]
+    """
+    The Store's host, the category's full name, or the brand's most common spelling; null
+    otherwise.
+    """
+
+
+class Comparison(BaseModel):
+    """
+    One Store against the compared Store over the Variants both have an available price for.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    cheaper: Annotated[int, Field(ge=0)]
+    dearer: Annotated[int, Field(ge=0)]
+    equal: Annotated[int, Field(ge=0)]
+    shared: Annotated[int, Field(ge=0)]
 
 
 CountryCode = TypeAliasType(
@@ -370,63 +155,6 @@ CountryCode = TypeAliasType(
 """
 An assigned ISO 3166-1 alpha-2 country code, in its canonical upper case.
 """
-
-
-class CoverageBucket(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    available_offers: Annotated[int, Field(ge=0)]
-    key: Annotated[str, Field(examples=["aa-8-8"])]
-    label: Annotated[str, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
-    latest_observed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
-    listings: Annotated[int, Field(ge=0)]
-    """
-    Store product pages listing an offer now.
-    """
-    offers: Annotated[int, Field(ge=0)]
-    oldest_observed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
-    products: Annotated[int, Field(ge=0)]
-    """
-    Products with a matched Variant listed now.
-    """
-    stale_listings: Annotated[int, Field(ge=0)]
-    """
-    Listings whose latest observation trails the newest in their Store by over 30 days.
-    """
-    unknown_offers: Annotated[int, Field(ge=0)]
-    variants: Annotated[int, Field(ge=0)]
-    """
-    Matched Variants listed now, each counted once across Stores.
-    """
-
-
-class CoverageTotals(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    available_offers: Annotated[int, Field(ge=0)]
-    brands: Annotated[int, Field(ge=0)]
-    categories: Annotated[int, Field(ge=0)]
-    countries: Annotated[int, Field(ge=0)]
-    currencies: Annotated[int, Field(ge=0)]
-    current_offers: Annotated[int, Field(ge=0)]
-    latest_observed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
-    listings: Annotated[int, Field(ge=0)]
-    """
-    Store product pages listing an offer now.
-    """
-    products: Annotated[int, Field(ge=0)]
-    """
-    Products with a matched Variant listed now.
-    """
-    stores: Annotated[int, Field(ge=0)]
-    unknown_offers: Annotated[int, Field(ge=0)]
-    variants: Annotated[int, Field(ge=0)]
-    """
-    Matched Variants listed now, each counted once across Stores.
-    """
-    verticals: Annotated[int, Field(ge=0)]
 
 
 CrawlerStatus = TypeAliasType(
@@ -494,38 +222,6 @@ class ErrorResponse(BaseModel):
 ExportFormat = TypeAliasType("ExportFormat", Literal["parquet", "jsonl"])
 
 
-class FacetOption(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    key: Annotated[str, Field(examples=["aa-8-8"])]
-    label: Annotated[str, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
-    offers: Annotated[int, Field(ge=0)]
-    """
-    The option's current offers of matched SKUs, only the passed `store_id`'s when one is.
-    In `variants`, those of the Variant's market with the most.
-    """
-    variants: Annotated[int, Field(ge=0)]
-    """
-    The option's Variants, each once per currency and condition it is offered in, as
-    `/v1/variants` lists them: with `condition` passed, the `count` of `/v1/variants` for
-    this option under the same filters. 1 in `variants`.
-    """
-
-
-class Facets(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    brands: list[FacetOption]
-    categories: list[FacetOption]
-    conditions: list[FacetOption]
-    countries: list[FacetOption]
-    currencies: list[FacetOption]
-    stores: list[FacetOption]
-    variants: list[FacetOption]
-
-
 HistoryInterval = TypeAliasType("HistoryInterval", Literal["raw", "daily"])
 
 
@@ -567,6 +263,52 @@ An ISO 639-1 language code, in its canonical lower case.
 """
 
 
+class MarketFacetOption(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    label: Annotated[str | None, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
+    """
+    A vertical's or category's full name, a Store's host, or a brand's most common
+    spelling; null otherwise.
+    """
+    products: Annotated[int, Field(ge=0)]
+    """
+    Products, and their Variants, the option holds.
+    """
+    value: Annotated[str, Field(examples=["aa-8-8"])]
+    """
+    A brand's value is its words lower-cased, as the `brand` filter compares it.
+    """
+    variants: Annotated[int, Field(ge=0)]
+
+
+class MarketKey(BaseModel):
+    """
+    The market an answer reads: Market never compares across countries, conditions or
+    currencies.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    condition: Annotated[str, Field(examples=["new"])]
+    """
+    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
+    """
+    country: CountryCode
+    currency: CurrencyCode
+
+
+MarketSort = TypeAliasType(
+    "MarketSort",
+    Literal["stores", "title", "price_asc", "price_desc", "spread", "gap_asc", "gap_desc"],
+)
+"""
+The order of a page of Variants. Rows tie on their Product, then their Variant.
+"""
+
+
 ObservedSort = TypeAliasType("ObservedSort", Literal["observed_asc", "observed_desc"])
 
 
@@ -593,13 +335,6 @@ OfferCondition = TypeAliasType(
 OfferSellerType = TypeAliasType("OfferSellerType", Literal["unknown", "1p", "3p"])
 """
 Who sells: the Store itself (`1p`) or another seller on it (`3p`).
-"""
-
-
-OfferSeriesLevel = TypeAliasType("OfferSeriesLevel", Literal["store", "seller"])
-"""
-Who an offer series is from: the Store itself, whose own series has the Store's id as its
-`seller_key`, or another seller.
 """
 
 
@@ -852,301 +587,42 @@ Serialization uses the canonical decimal string representation.
 """
 
 
-PriceMovementDirection = TypeAliasType("PriceMovementDirection", Literal["increase", "decrease"])
-
-
-class PriceMovementEvidence(BaseModel):
+class ProductCell(BaseModel):
     """
-    An offer of the series: the read that observed it, with its source.
+    A Store's Variants of a Product.
     """
 
     model_config = ConfigDict(
         extra="allow",
     )
-    observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    observed_at_basis: Annotated[str, Field(examples=["acquired"])]
-    pdp_id: Annotated[str, Field(examples=["234070802181193728"])]
-    source_id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
-    source_kind: Annotated[str, Field(examples=["run"])]
+    available_variants: Annotated[int, Field(ge=0)]
     """
-    Known values: `run`, `import`. Others may be added.
+    Of those, the ones available, out of stock everywhere it offers them, and shown on sale.
     """
-
-
-class PriceMovementRow(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    baseline: AnalysisBaseline
-    brand: Annotated[str, Field(examples=["Northwind"])]
-    category_id: Annotated[str, Field(examples=["aa-8-8"])]
-    category_path: Annotated[str, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
-    change: Decimal
-    change_percent: Decimal | None
+    cheapest_variants: Annotated[int, Field(ge=0)]
+    comparable_variants: Annotated[int, Field(ge=0)]
     """
-    Decimal percentage, truncated to six fractional digits; null when the old price is zero.
+    Variants another Store also has an available price for, and those of them no Store is
+    cheaper on.
     """
-    condition: Annotated[str, Field(examples=["new"])]
-    """
-    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
-    """
-    country: CountryCode
-    currency: CurrencyCode
-    direction: PriceMovementDirection
-    listing_id: Annotated[str, Field(examples=["1780130042449153771"])]
-    new: PriceMovementEvidence
-    """
-    Latest evidence of the series inside the window.
-    """
-    new_price: PriceAmount
-    old: PriceMovementEvidence | None
-    old_price: PriceAmount
-    options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "10"}])]
-    product_id: Annotated[str | None, Field(examples=["233680273479376896"])]
-    seller_key: Annotated[str, Field(examples=["example-store.com-US"])]
-    seller_name: Annotated[str, Field(examples=["Example Store"])]
-    series_level: OfferSeriesLevel
-    sku_id: Annotated[str, Field(examples=["6718083383825458800"])]
-    store_host: Annotated[str, Field(examples=["www.example-store.com"])]
-    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
-    title: Annotated[str, Field(examples=["Trail Runner 2"])]
-    url: Annotated[str, Field(examples=["https://www.example-store.com/products/trail-runner-2"])]
-    variant_id: Annotated[str | None, Field(examples=["233680273479376902"])]
-    """
-    Null while the SKU is not matched to a Variant; the row then shows its Listing's own
-    title and brand.
-    """
-
-
-PriceMovementSort = TypeAliasType(
-    "PriceMovementSort", Literal["absolute_change_desc", "percentage_change_desc", "observed_desc"]
-)
-
-
-class PriceMovementsCoverage(BaseModel):
-    """
-    Series with evidence inside the window, split into comparable, newly observed, single
-    observation and removed. Series whose latest evidence predates the window are not scoped.
-    """
-
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    comparable_series_count: Annotated[int, Field(ge=0)]
-    """
-    A baseline and later evidence inside the window.
-    """
-    comparable_share: float | None
-    newly_observed_series_count: Annotated[int, Field(ge=0)]
-    """
-    First observed inside the window; never a price change.
-    """
-    reappeared_series_count: Annotated[int, Field(ge=0)]
-    """
-    Present at the window end after a reappearance inside the window reset its baseline.
-    """
-    removed_series_count: Annotated[int, Field(ge=0)]
-    """
-    Closed inside the window without reappearing: no longer observed.
-    """
-    scoped_series_count: Annotated[int, Field(ge=0)]
-    single_observation_series_count: Annotated[int, Field(ge=0)]
-    """
-    Reappeared inside the window and observed only once since.
-    """
-
-
-class PriceMovementsScope(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    brand: Annotated[str | None, Field(examples=["Northwind"])]
-    category_id: Annotated[str | None, Field(examples=["aa-8-8"])]
-    condition: Annotated[str, Field(examples=["new"])]
-    """
-    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
-    """
-    country: CountryCode
-    currency: CurrencyCode
-    from_: Annotated[AwareDatetime, Field(alias="from", examples=["2026-09-28T08:14:03Z"])]
-    sort: PriceMovementSort
-    store_id: Annotated[str | None, Field(examples=["example-store.com-US"])]
-
-
-class PriceMovementsSummary(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    comparable_variant_count: Annotated[int, Field(ge=0)]
-    decreased_series_count: Annotated[int, Field(ge=0)]
-    decreased_series_share: float | None
-    increased_series_count: Annotated[int, Field(ge=0)]
-    increased_series_share: float | None
-    unchanged_series_count: Annotated[int, Field(ge=0)]
-    unchanged_series_share: float | None
-
-
-class PricePositionCoverage(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    available_reference_variant_count: Annotated[int, Field(ge=0)]
-    comparable_share: float | None
-    comparable_variant_count: Annotated[int, Field(ge=0)]
-    insufficient_comparison_variant_count: Annotated[int, Field(ge=0)]
-    price_index_variant_count: Annotated[int, Field(ge=0)]
-    reference_variant_count: Annotated[int, Field(ge=0)]
-    stale_excluded_listing_count: Annotated[int, Field(ge=0)]
-    """
-    Listings of the scoped Variants' offers excluded as stale, in any Store.
-    """
-    unavailable_reference_variant_count: Annotated[int, Field(ge=0)]
-    unknown_reference_variant_count: Annotated[int, Field(ge=0)]
-    unmatched_sku_count: Annotated[int, Field(ge=0)]
-    """
-    SKUs on their page in the country not matched to a Variant yet, so not compared.
-    """
-    zero_median_variant_count: Annotated[int, Field(ge=0)]
-
-
-class PricePositionEvidence(BaseModel):
-    """
-    The offer behind a Store's price: its SKU's Listing and the read that observed it.
-    """
-
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    listing_id: Annotated[str, Field(examples=["1780130042449153771"])]
-    observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    pdp_id: Annotated[str, Field(examples=["234070802181193728"])]
-    seller_name: Annotated[str, Field(examples=["Example Store"])]
-    sku_id: Annotated[str, Field(examples=["6718083383825458800"])]
-    url: Annotated[str, Field(examples=["https://www.example-store.com/products/trail-runner-2"])]
-
-
-class PricePositionScope(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    brand: Annotated[str | None, Field(examples=["Northwind"])]
-    category_id: Annotated[str | None, Field(examples=["aa-8-8"])]
-    condition: Annotated[str, Field(examples=["new"])]
-    """
-    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
-    """
-    country: CountryCode
-    currency: CurrencyCode
-    max_staleness_days: Annotated[int, Field(ge=0)]
-    reference_store_id: Annotated[str, Field(examples=["example-store.com-US"])]
-
-
-class PricePositionStoreEvidence(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    evidence: PricePositionEvidence
-    price: PriceAmount
-    store_host: Annotated[str, Field(examples=["www.example-outlet.com"])]
-    store_id: Annotated[str, Field(examples=["example-outlet.com-US"])]
-
-
-class PricePositionSummary(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    above_median_count: Annotated[int, Field(ge=0)]
-    above_median_share: float | None
-    at_median_count: Annotated[int, Field(ge=0)]
-    at_median_share: float | None
-    below_median_count: Annotated[int, Field(ge=0)]
-    below_median_share: float | None
-    price_index: Annotated[Decimal | None, Field(examples=["1.08334"])]
-    """
-    Median of six-place reference/competitor price ratios; null without a nonzero competitor median.
-    """
-
-
-class ProductMarket(BaseModel):
-    """
-    A Product's current market: the markets of its Variants in one country, currency and
-    condition, taken together.
-    """
-
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    brand: Annotated[str, Field(examples=["Northwind"])]
-    category_id: Annotated[str, Field(examples=["aa-8-8"])]
-    category_path: Annotated[str, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
-    condition: Annotated[str, Field(examples=["new"])]
-    """
-    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
-    """
-    country: CountryCode
-    currency: CurrencyCode
+    compared: Comparison | None
     highest_price: PriceAmount | None
-    latest_observed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
     lowest_price: PriceAmount | None
-    product_id: Annotated[str, Field(examples=["233680273479376896"])]
-    store_count: Annotated[int, Field(ge=0)]
+    sale_variants: Annotated[int, Field(ge=0)]
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
+    unavailable_variants: Annotated[int, Field(ge=0)]
+    variants: Annotated[int, Field(ge=0)]
     """
-    Stores with an available offer of any of its Variants, each counted once.
-    """
-    title: Annotated[str, Field(examples=["Trail Runner 2"])]
-    variant_count: Annotated[int, Field(ge=0)]
-    """
-    Its Variants in the market.
-    """
-
-
-class ProductPage(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    count: Annotated[int, Field(ge=0)]
-    """
-    Rows in the scope: each Product once per country and currency one of its Variants is
-    offered in.
-    """
-    data: list[ProductMarket]
-    next_cursor: Annotated[
-        str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
-    ]
-    """
-    Opaque cursor for the next page; `null` on the final page.
-    """
-    unmatched_sku_count: Annotated[int, Field(ge=0)]
-    """
-    SKUs on their page in the country, or in every country without one, not matched to a
-    Variant yet, so in no market; `store_id`, `brand` and `category_id` do not narrow it.
-    """
-    variant_count: Annotated[int, Field(ge=0)]
-    """
-    The rows' Variants, once per country and currency they are offered in: the `count` of
-    `/v1/variants` under the same filters.
+    Variants it offers.
     """
 
 
 ProductSort = TypeAliasType(
-    "ProductSort",
-    Literal[
-        "default",
-        "title_asc",
-        "title_desc",
-        "lowest_price_asc",
-        "lowest_price_desc",
-        "highest_price_asc",
-        "highest_price_desc",
-        "store_count_asc",
-        "store_count_desc",
-        "observed_asc",
-        "observed_desc",
-    ],
+    "ProductSort", Literal["stores", "title", "price_asc", "price_desc", "gap_asc", "gap_desc"]
 )
 """
-`default` puts first the Products with the most available offers, then the most Stores,
-then the newest observation. Price sorts keep rows without a price last.
+The order of a page of Products, whose prices are shown, never compared, so none sorts by
+spread. Rows tie on their Product.
 """
 
 
@@ -1175,66 +651,6 @@ class ReviewSignal(BaseModel):
     variant_count: Annotated[int, Field(ge=0)]
     """
     The Variants matching assigns the SKUs on the Listing's page, this one included.
-    """
-
-
-class RunCreditEstimate(BaseModel):
-    """
-    What a Run's PDPs cost, in credits, each at the new price unless the organization has a
-    Listing of its product, a removed one included. A page that yields no PDP costs nothing.
-    """
-
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    max: Annotated[int, Field(ge=0)]
-    """
-    With a PDP of every product to prove.
-    """
-    min: Annotated[int, Field(ge=0)]
-    """
-    The PDPs of `listings`.
-    """
-
-
-class RunLeftOutStartUrl(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    reason: Annotated[
-        str, Field(examples=["Its page shows neither a product nor a list of products"])
-    ]
-    url: Annotated[str, Field(examples=["https://www.example-store.com/products/trail-runner-2"])]
-
-
-class RunListingCount(BaseModel):
-    """
-    What a Run of the whole store, with no budget, on a crawler that reads the store's platform
-    API, counts of its catalog before it reads a product page. Its products add up to
-    `products`. A restart keeps the count.
-    """
-
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    credits: RunCreditEstimate | None
-    left_out: Annotated[int, Field(ge=0)]
-    """
-    Products the Run leaves out: unpublished, missing or unproven.
-    """
-    listings: Annotated[int, Field(ge=0)]
-    """
-    Products the Run saves as Listings without proving their own page first: those the
-    store lists or publishes, or that a test of their kind of product admitted.
-    """
-    products: Annotated[int, Field(ge=0)]
-    """
-    Products in the store's catalog.
-    """
-    to_prove: Annotated[int, Field(ge=0)]
-    """
-    Products the Run proves on their own page before saving them; each is a Listing only if
-    its page shows it.
     """
 
 
@@ -1323,6 +739,17 @@ class ScopeFilters(BaseModel):
 ScopeProducts = TypeAliasType("ScopeProducts", Literal["known", "new"])
 
 
+class StoreComparison(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    cheaper: Annotated[int, Field(ge=0)]
+    dearer: Annotated[int, Field(ge=0)]
+    equal: Annotated[int, Field(ge=0)]
+    median_gap_percent: Annotated[Decimal | None, Field(examples=["-4.80"])]
+    shared: Annotated[int, Field(ge=0)]
+
+
 class StoreCrawler(BaseModel):
     """
     What reads the Store's pages for its Runs.
@@ -1362,9 +789,8 @@ class StoreCreateParams(BaseModel):
 
 class StoreState(BaseModel):
     """
-    A Store's current Listings, offers, freshness and cheapest-price share. Comparisons use
-    new-condition available offers of matched SKUs whose Listings are not stale, one lowest
-    price per Store, so seller counts never weight a Store.
+    A Store's collection: its current Listings, offers and freshness. How it prices against
+    the other Stores is in `/v1/stores/summary`.
     """
 
     model_config = ConfigDict(
@@ -1372,21 +798,6 @@ class StoreState(BaseModel):
     )
     active_listings: Annotated[int, Field(ge=0)]
     available_offers: Annotated[int, Field(ge=0)]
-    cheapest_share: float | None
-    """
-    Cheapest Variants over comparable ones; null without a comparable Variant.
-    """
-    cheapest_variant_count: Annotated[int, Field(ge=0)]
-    """
-    Comparable Variants where this Store's lowest price is the lowest observed, once per
-    currency; ties count for every Store at the lowest price.
-    """
-    comparable_variant_count: Annotated[int, Field(ge=0)]
-    """
-    Variants this Store and at least one other Store of the same country and currency both
-    offer new and available, from Listings that are not stale; a Variant counts once per
-    currency, since prices compare only within one.
-    """
     currencies: list[CurrencyCode]
     current_offers: Annotated[int, Field(ge=0)]
     latest_observed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
@@ -1394,11 +805,15 @@ class StoreState(BaseModel):
     Latest read of an active Listing.
     """
     stale_listings: Annotated[int, Field(ge=0)]
+    """
+    Active Listings whose latest read trails the Store's newest by more than
+    `max_staleness_days`.
+    """
     unavailable_offers: Annotated[int, Field(ge=0)]
     unknown_offers: Annotated[int, Field(ge=0)]
     unmatched_sku_count: Annotated[int, Field(ge=0)]
     """
-    SKUs on their page not matched to a Variant yet, so not in the cheapest share.
+    SKUs on their page not matched to a Variant yet, so in no market.
     """
 
 
@@ -1410,6 +825,52 @@ class StoreUpdateParams(BaseModel):
     """
     Whether the Store is one of the organization's own stores.
     """
+
+
+class VariantCell(BaseModel):
+    """
+    A Store's offers of a Variant.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    availability: OfferAvailability
+    """
+    `available` when any offer is, else in the order unknown, preorder, backorder,
+    unavailable.
+    """
+    cheapest: bool
+    """
+    Another Store has an available price too, and none is lower.
+    """
+    compare_at_price: PriceAmount | None
+    evidence: CellEvidence | None
+    gap_percent: Decimal | None
+    """
+    With `compare_from`, this Store's price against the compared Store's, in percent;
+    null where either has none, and in the compared Store's own cell.
+    """
+    low_stock: bool
+    """
+    The price's offer states a low stock.
+    """
+    offer_count: Annotated[int, Field(ge=0)]
+    """
+    Its current offers and sellers of the Variant.
+    """
+    on_sale: bool
+    """
+    Its price shows a compare-at price above it.
+    """
+    price: PriceAmount | None
+    seller: str
+    """
+    The seller of the offer giving its price, as the page names it, and its type.
+    """
+    seller_count: Annotated[int, Field(ge=0)]
+    seller_type: OfferSellerType
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
 
 
 class VariantHistoryPoint(BaseModel):
@@ -1457,64 +918,6 @@ class VariantHistoryScope(BaseModel):
     variant_id: Annotated[str, Field(examples=["233680273479376902"])]
 
 
-class VariantMarket(BaseModel):
-    """
-    A Variant's current market: its offers in one country, currency and condition.
-    """
-
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    available_offer_count: Annotated[int, Field(ge=0)]
-    brand: Annotated[str, Field(examples=["Northwind"])]
-    category_id: Annotated[str, Field(examples=["aa-8-8"])]
-    category_path: Annotated[str, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
-    condition: Annotated[str, Field(examples=["new"])]
-    """
-    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
-    """
-    country: CountryCode
-    currency: CurrencyCode
-    current_offer_count: Annotated[int, Field(ge=0)]
-    highest_price: PriceAmount | None
-    latest_observed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
-    lowest_price: PriceAmount | None
-    median_price: Decimal | None
-    """
-    Exact median of eligible Store prices, or null without an eligible offer.
-    """
-    options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "10"}])]
-    price_spread: PriceAmount | None
-    product_id: Annotated[str, Field(examples=["233680273479376896"])]
-    seller_count: Annotated[int, Field(ge=0)]
-    store_count: Annotated[int, Field(ge=0)]
-    title: Annotated[str, Field(examples=["Trail Runner 2"])]
-    variant_id: Annotated[str, Field(examples=["233680273479376902"])]
-    vertical_id: Annotated[str, Field(examples=["aa"])]
-
-
-class VariantPage(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    count: Annotated[int, Field(ge=0)]
-    """
-    Rows in the scope: each Variant once per country and currency it is offered in.
-    """
-    data: list[VariantMarket]
-    next_cursor: Annotated[
-        str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
-    ]
-    """
-    Opaque cursor for the next page; `null` on the final page.
-    """
-    unmatched_sku_count: Annotated[int, Field(ge=0)]
-    """
-    SKUs on their page in the country, or in every country without one, not matched to a
-    Variant yet, so in no market; `store_id`, `brand` and `category_id` do not narrow it.
-    """
-
-
 class VariantPricePoint(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -1537,26 +940,6 @@ class VariantPriceSeries(BaseModel):
     oversized evidence returns an error, never a truncated chart.
     """
     scope: VariantHistoryScope
-
-
-VariantSort = TypeAliasType(
-    "VariantSort",
-    Literal[
-        "default",
-        "title_asc",
-        "title_desc",
-        "lowest_price_asc",
-        "lowest_price_desc",
-        "median_price_asc",
-        "median_price_desc",
-        "highest_price_asc",
-        "highest_price_desc",
-        "store_count_asc",
-        "store_count_desc",
-        "observed_asc",
-        "observed_desc",
-    ],
-)
 
 
 class Webhook(BaseModel):
@@ -1688,184 +1071,29 @@ class WebhookWithSecret(BaseModel):
     url: Annotated[str, Field(examples=["https://hooks.example.com/extralt"])]
 
 
-class ActivityBucket(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    counts: ActivityCounts
-    start: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    """
-    UTC start of the bucket.
-    """
-
-
-class ActivityEvent(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    after_availability: AvailabilityState | None
-    after_price: PriceAmount | None
-    before_availability: AvailabilityState | None
-    before_price: PriceAmount | None
-    brand: Annotated[str, Field(examples=["Northwind"])]
-    category_id: Annotated[str, Field(examples=["aa-8-8"])]
-    category_path: Annotated[str, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
-    change_id: str
-    change_percent: Decimal | None
-    """
-    Decimal percentage, truncated to six fractional digits; null without a positive price
-    before the change.
-    """
-    condition: str | None
-    country: CountryCode
-    currency: CurrencyCode | None
-    listing_id: Annotated[str, Field(examples=["1780130042449153771"])]
-    observed_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "10"}])]
-    product_id: Annotated[str | None, Field(examples=["233680273479376896"])]
-    seller_key: Annotated[str | None, Field(examples=["example-store.com-US"])]
-    sku_id: Annotated[str | None, Field(examples=["6718083383825458800"])]
-    """
-    The offer's SKU; null for a Listing event.
-    """
-    store_host: Annotated[str, Field(examples=["www.example-store.com"])]
-    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
-    title: Annotated[str, Field(examples=["Trail Runner 2"])]
-    url: Annotated[
-        str | None, Field(examples=["https://www.example-store.com/products/trail-runner-2"])
-    ]
-    variant_id: Annotated[str | None, Field(examples=["233680273479376902"])]
-    """
-    The offer's SKU's Variant; null for a Listing event and while the SKU is not matched,
-    and the event then shows its Listing's own title and brand.
-    """
-
-
-class ActivityEventPage(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    data: list[ActivityEvent]
-    """
-    Price kinds by the size of the change, the others newest first.
-    """
-    from_: Annotated[AwareDatetime, Field(alias="from", examples=["2026-09-28T08:14:03Z"])]
-    kind: Annotated[str, Field(examples=["price_decrease"])]
-    """
-    A kind of observed event. The offer kinds are individual offer Changes: a series cut twice
-    counts twice. Price movements and Availability changes report net change per series instead.
-
-    Known values: `price_decrease`, `price_increase`, `out_of_stock`, `restocked`, `listing_added`, `listing_removed`. Others may be added.
-    """
-    next_cursor: Annotated[
-        str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
-    ]
-    """
-    Opaque cursor for the next page; `null` on the final page.
-    """
-    to: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-
-
-class AssortmentOverlapGroup(BaseModel):
-    """
-    Rows of assortment overlap that one Product gives with the same result, as one: its
-    Variants with the same membership and Listing counts.
-    """
-
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    count: Annotated[int, Field(ge=0)]
-    """
-    Rows in the group; `members` lists the first 1,000.
-    """
-    members: list[AssortmentOverlapRow]
-    """
-    The group's rows in the answer's order, then by id.
-    """
-    options_shared: Annotated[dict[str, str], Field(examples=[{"color": "Black"}])]
-    """
-    The option keys every member states, with the one value they all state.
-    """
-    options_varying: list[OptionDimension]
-    """
-    The option keys whose values differ between members, or that some members do not
-    state.
-    """
-
-
-class AssortmentOverlapScope(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    brand: Annotated[str | None, Field(examples=["Northwind"])]
-    category_id: Annotated[str | None, Field(examples=["aa-8-8"])]
-    comparison_store_id: Annotated[str, Field(examples=["example-outlet.com-US"])]
-    country: CountryCode
-    match_level: AssortmentMatchLevel
-    max_staleness_days: Annotated[int, Field(ge=0)]
-    reference_store_id: Annotated[str, Field(examples=["example-store.com-US"])]
-
-
-class AvailabilityChangeRow(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    baseline: AnalysisBaseline
-    brand: Annotated[str, Field(examples=["Northwind"])]
-    category_id: Annotated[str, Field(examples=["aa-8-8"])]
-    category_path: Annotated[str, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
-    condition: Annotated[str, Field(examples=["new"])]
-    """
-    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
-    """
-    current_evidence: AvailabilityEvidence
-    current_state: AvailabilityState
-    listing_id: Annotated[str, Field(examples=["1780130042449153771"])]
-    options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "10"}])]
-    previous_evidence: AvailabilityEvidence | None
-    previous_state: AvailabilityState
-    product_id: Annotated[str | None, Field(examples=["233680273479376896"])]
-    seller_key: Annotated[str, Field(examples=["example-store.com-US"])]
-    seller_name: Annotated[str, Field(examples=["Example Store"])]
-    series_level: OfferSeriesLevel
-    sku_id: Annotated[str, Field(examples=["6718083383825458800"])]
-    store_host: Annotated[str, Field(examples=["www.example-store.com"])]
-    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
-    title: Annotated[str, Field(examples=["Trail Runner 2"])]
-    transition: Annotated[str, Field(examples=["out_of_stock"])]
-    """
-    Known values: `out_of_stock`, `restocked`, `offer_removed`, `sku_removed`, `listing_removed`, `state_changed`. Others may be added.
-    """
-    url: Annotated[str, Field(examples=["https://www.example-store.com/products/trail-runner-2"])]
-    variant_id: Annotated[str | None, Field(examples=["233680273479376902"])]
-    """
-    Null while the SKU is not matched to a Variant; the row then shows its Listing's own
-    title and brand.
-    """
-
-
-class AvailabilityChangesScope(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    brand: Annotated[str | None, Field(examples=["Northwind"])]
-    category_id: Annotated[str | None, Field(examples=["aa-8-8"])]
-    condition: Annotated[str, Field(examples=["new"])]
-    """
-    Known values: `unknown`, `new`, `used`, `refurbished`, `like_new`, `very_good`, `good`, `acceptable`. Others may be added.
-    """
-    country: CountryCode
-    from_: Annotated[AwareDatetime, Field(alias="from", examples=["2026-09-28T08:14:03Z"])]
-    store_id: Annotated[str | None, Field(examples=["example-store.com-US"])]
-
-
 class Cadence(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
     interval_amount: Annotated[int, Field(examples=[1], ge=0)]
     interval_unit: CadenceUnit
+
+
+class ChangeCurrent(BaseModel):
+    """
+    An offer series as it stands now.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    availability: OfferAvailability | None
+    compare_at_price: PriceAmount | None
+    listed: bool
+    """
+    The series is offered now.
+    """
+    price: PriceAmount | None
 
 
 class ChangeOffer(BaseModel):
@@ -1884,18 +1112,26 @@ class ChangeOffer(BaseModel):
     stock_level: OfferStockLevel
 
 
-class CoverageSummary(BaseModel):
+class ChangesSummary(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    categories: list[CoverageBucket]
+    from_: Annotated[AwareDatetime, Field(alias="from", examples=["2026-09-28T08:14:03Z"])]
+    group_by: ChangesGroupBy | None
+    group_count: Annotated[int, Field(ge=0)]
     """
-    By the category of the Product: only offers of SKUs matched to a Variant, where country
-    and Store buckets count every listed offer.
+    With `group_by`, the keys the range has Changes under, of which `groups` holds the
+    first `limit`.
     """
-    countries: list[CoverageBucket]
-    stores: list[CoverageBucket]
-    totals: CoverageTotals
+    groups: list[ChangesSummaryGroup]
+    """
+    With `group_by`, the keys with the most Changes, at most `limit`, the most first.
+    """
+    to: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+    totals: list[ChangesKindCount]
+    """
+    The range's Changes by kind, the most first.
+    """
 
 
 class EntityLookup(BaseModel):
@@ -1963,6 +1199,232 @@ class ImportEvent(BaseModel):
     """
     The event type: the key of this event under the contract's `webhooks`.
     """
+
+
+class MarketFacets(BaseModel):
+    """
+    The choices of each filter, the most Products first. Brands, verticals, categories and
+    Stores are each narrowed by every other filter; currencies and conditions list the
+    country's; countries list the organization's.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    brands: list[MarketFacetOption]
+    categories: list[MarketFacetOption]
+    """
+    The categories Products are filed under; with `category_id`, those of its vertical.
+    """
+    conditions: list[MarketFacetOption]
+    countries: list[MarketFacetOption]
+    currencies: list[MarketFacetOption]
+    market: MarketKey | None
+    stores: list[MarketFacetOption]
+    verticals: list[MarketFacetOption]
+    """
+    The taxonomy's top categories, such as `aa`, Apparel & Accessories: `category_id`
+    takes one.
+    """
+
+
+class MarketProduct(BaseModel):
+    """
+    A Product's market: its Variants' cells taken together, a cell per Store that offers one.
+    Its prices are shown, never compared: comparisons count exact Variants.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    brand: Annotated[str, Field(examples=["Northwind"])]
+    category_id: Annotated[str, Field(examples=["aa-8-8"])]
+    category_path: Annotated[
+        list[str], Field(examples=["Apparel & Accessories > Shoes > Sneakers"])
+    ]
+    gap_percent: Decimal | None
+    """
+    With `compare_from`: the median over its Variants of the compared Store's price against
+    the other Stores' median, in percent; null where it compares none.
+    """
+    highest_price: PriceAmount | None
+    image: str | None
+    lowest_price: PriceAmount | None
+    priced_store_count: Annotated[int, Field(ge=0)]
+    """
+    Stores with an available price for any of its Variants.
+    """
+    product_id: Annotated[str, Field(examples=["233680273479376896"])]
+    store_count: Annotated[int, Field(ge=0)]
+    """
+    Stores with a current offer of any of its Variants.
+    """
+    stores: list[ProductCell]
+    """
+    A cell per Store that offers a Variant of it, by Store id.
+    """
+    title: Annotated[str, Field(examples=["Trail Runner 2"])]
+    variant_count: Annotated[int, Field(ge=0)]
+    """
+    Its Variants in the market.
+    """
+
+
+class MarketProductPage(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    count: Annotated[int, Field(ge=0)]
+    """
+    Products in the scope under the filters.
+    """
+    data: list[MarketProduct]
+    market: MarketKey | None
+    next_cursor: Annotated[
+        str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
+    ]
+    """
+    Opaque cursor for the next page; null on the final page.
+    """
+    unmatched_sku_count: Annotated[int, Field(ge=0)]
+    """
+    SKUs on the pages of the country's Stores that matching has not matched yet, so that no
+    row holds them.
+    """
+
+
+class MarketStore(BaseModel):
+    """
+    A Store in a market scope. A Variant is comparable at a Store when it and another Store
+    both have an available price for it.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    above_market_variants: Annotated[int, Field(ge=0)]
+    at_market_variants: Annotated[int, Field(ge=0)]
+    below_market_variants: Annotated[int, Field(ge=0)]
+    """
+    Comparable Variants its price is below, at and above the other Stores' median of.
+    """
+    cheapest_alone_variants: Annotated[int, Field(ge=0)]
+    cheapest_variants: Annotated[int, Field(ge=0)]
+    """
+    Comparable Variants no other Store is cheaper on, ties counted for each Store, and
+    those no other Store matches.
+    """
+    comparable_variants: Annotated[int, Field(ge=0)]
+    compared: StoreComparison | None
+    host: Annotated[str, Field(examples=["www.example-store.com"])]
+    in_stock_variants: Annotated[int, Field(ge=0)]
+    """
+    Variants with an available offer, and those whose price states a low stock.
+    """
+    latest_observed_at: Annotated[AwareDatetime | None, Field(examples=["2026-09-28T08:14:03Z"])]
+    """
+    Its latest read of an active Listing, and its active Listings whose latest read trails
+    that by more than 30 days, as `/v1/stores` reports them.
+    """
+    low_stock_variants: Annotated[int, Field(ge=0)]
+    median_discount_percent: Decimal | None
+    on_sale_variants: Annotated[int, Field(ge=0)]
+    """
+    Available Variants whose price shows a compare-at price above it, and the median
+    discount off it, in percent.
+    """
+    price_index: Decimal | None
+    """
+    The median over its comparable Variants of its price over the other Stores' median, in
+    percent: 100 prices at the market.
+    """
+    products: Annotated[int, Field(ge=0)]
+    """
+    Products it offers a Variant of, and those no other Store offers any Variant of.
+    """
+    products_only_here: Annotated[int, Field(ge=0)]
+    stale: bool
+    """
+    No read of an active Listing in the last 30 days: its cells may show prices the Store
+    no longer has, and they still count in every comparison.
+    """
+    stale_listings: Annotated[int, Field(ge=0)]
+    store_id: Annotated[str, Field(examples=["example-store.com-US"])]
+    unmatched_sku_count: Annotated[int, Field(ge=0)]
+    """
+    SKUs on its pages that matching has not matched yet, so no row holds them.
+    """
+    variants: Annotated[int, Field(ge=0)]
+    """
+    Variants it offers, and those no other Store offers.
+    """
+    variants_only_here: Annotated[int, Field(ge=0)]
+
+
+class MarketStores(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    data: list[MarketStore]
+    """
+    Every Store offering a Variant in the scope, the most Variants first.
+    """
+    market: MarketKey | None
+
+
+class MarketVariant(BaseModel):
+    """
+    A Variant's market: a cell per Store with a current offer of it.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    brand: Annotated[str, Field(examples=["Northwind"])]
+    category_id: Annotated[str, Field(examples=["aa-8-8"])]
+    gap_percent: Decimal | None
+    """
+    With `compare_from`: the compared Store's price against the other Stores' median, in
+    percent; null where it has no price or no other Store has.
+    """
+    highest_price: PriceAmount | None
+    lowest_price: PriceAmount | None
+    median_price: Decimal | None
+    options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "10"}])]
+    """
+    What sets it apart from its Product's other Variants, such as `{"size": "M"}`.
+    """
+    priced_store_count: Annotated[int, Field(ge=0)]
+    """
+    Stores with an available price.
+    """
+    product_id: Annotated[str, Field(examples=["233680273479376896"])]
+    store_count: Annotated[int, Field(ge=0)]
+    """
+    Stores with a current offer.
+    """
+    stores: list[VariantCell]
+    """
+    A cell per Store with a current offer, by Store id.
+    """
+    title: Annotated[str, Field(examples=["Trail Runner 2"])]
+    variant_id: Annotated[str, Field(examples=["233680273479376902"])]
+
+
+class MarketVariantPage(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    count: Annotated[int, Field(ge=0)]
+    """
+    Variants in the scope under the filters.
+    """
+    data: list[MarketVariant]
+    market: MarketKey | None
+    next_cursor: Annotated[
+        str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
+    ]
+    unmatched_sku_count: Annotated[int, Field(ge=0)]
 
 
 class Offer(BaseModel):
@@ -2101,94 +1563,6 @@ class PdpSku(BaseModel):
     """
 
 
-class PriceMovementGroup(BaseModel):
-    """
-    Price movements that differ only in their options, as one: a Store's and seller's series of
-    one Product, or of one Listing while unmatched, that moved between the same prices.
-    """
-
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    count: Annotated[int, Field(ge=0)]
-    """
-    Rows in the group; `members` lists the first 1,000.
-    """
-    members: list[PriceMovementRow]
-    """
-    The group's rows in the answer's order, then by id.
-    """
-    options_shared: Annotated[dict[str, str], Field(examples=[{"color": "Black"}])]
-    """
-    The option keys every member states, with the one value they all state.
-    """
-    options_varying: list[OptionDimension]
-    """
-    The option keys whose values differ between members, or that some members do not
-    state.
-    """
-
-
-class PriceMovementsAnalysis(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    analysis_id: Annotated[str, Field(examples=["price_position"])]
-    """
-    Known values: `price_position`, `price_movements`, `assortment_overlap`, `availability_changes`. Others may be added.
-    """
-    coverage: PriceMovementsCoverage
-    data: list[PriceMovementGroup]
-    """
-    At most `limit` groups of evidence, sorted as their rows with the group's newest
-    observation, ties by their first series; the summary and coverage span the whole scope.
-    """
-    freshness: AnalysisFreshness
-    generated_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    issues: list[AnalysisIssue]
-    scope: PriceMovementsScope
-    status: AnalysisStatus
-    summary: PriceMovementsSummary
-
-
-class PricePositionRow(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    brand: Annotated[str, Field(examples=["Northwind"])]
-    category_id: Annotated[str, Field(examples=["aa-8-8"])]
-    category_path: Annotated[str, Field(examples=["Apparel & Accessories > Shoes > Sneakers"])]
-    comparison_evidence: list[PricePositionStoreEvidence]
-    comparison_highest_price: PriceAmount
-    comparison_median_price: Decimal
-    """
-    Exact decimal; an even Store count can require five fractional digits.
-    """
-    currency: CurrencyCode
-    delta_to_lowest: Decimal
-    delta_to_lowest_percent: Decimal | None
-    delta_to_median: Decimal
-    delta_to_median_percent: Decimal | None
-    """
-    Decimal percentage truncated to six fractional digits; null for a zero median.
-    """
-    freshness: AnalysisFreshness
-    lowest_comparison_evidence: PricePositionEvidence
-    lowest_comparison_price: PriceAmount
-    lowest_comparison_store_host: Annotated[str, Field(examples=["www.example-outlet.com"])]
-    lowest_comparison_store_id: Annotated[str, Field(examples=["example-outlet.com-US"])]
-    options: Annotated[dict[str, str], Field(examples=[{"color": "Black", "size": "10"}])]
-    product_id: Annotated[str, Field(examples=["233680273479376896"])]
-    reference_evidence: PricePositionEvidence
-    reference_price: PriceAmount
-    reference_rank: Annotated[int, Field(ge=0)]
-    reference_store_host: Annotated[str, Field(examples=["www.example-store.com"])]
-    reference_store_id: Annotated[str, Field(examples=["example-store.com-US"])]
-    store_count: Annotated[int, Field(ge=0)]
-    title: Annotated[str, Field(examples=["Trail Runner 2"])]
-    variant_id: Annotated[str, Field(examples=["233680273479376902"])]
-
-
 class ReviewEvidence(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -2201,43 +1575,6 @@ class ReviewEvidence(BaseModel):
     listing_count: Annotated[int, Field(ge=0)]
     """
     Listings with a rating that list this Variant on their page.
-    """
-
-
-class RunLeftOut(BaseModel):
-    """
-    What a Run's current execution left out so far.
-    """
-
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    held_removals: Annotated[int, Field(ge=0)]
-    """
-    The organization's Listings found missing whose removal the Run held: products known to
-    show didn't show enough for it to trust the store's answers. Each waits for its next
-    read.
-    """
-    missing_products: Annotated[int, Field(ge=0)]
-    """
-    Products whose own page the Run's proofs, or earlier ones, found missing.
-    """
-    start_url_reasons: list[RunLeftOutStartUrl]
-    """
-    The first 20 of them, each with its reason.
-    """
-    start_urls: Annotated[int, Field(ge=0)]
-    """
-    Start URLs the Run doesn't read.
-    """
-    unproven_products: Annotated[int, Field(ge=0)]
-    """
-    Products whose own page no proof could judge, and that no test of their kind of product
-    admitted: the store turned the proofs away, or the test couldn't conclude.
-    """
-    unpublished_products: Annotated[int, Field(ge=0)]
-    """
-    Products the store doesn't publish, on a storefront its platform renders.
     """
 
 
@@ -2442,104 +1779,6 @@ class WebhookCreateParams(BaseModel):
     """
 
 
-class Activity(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    bucket: ActivityInterval
-    buckets: list[ActivityBucket]
-    """
-    Every bucket from the one holding `from` to the one holding the window end, in order,
-    including empty ones.
-    """
-    from_: Annotated[AwareDatetime, Field(alias="from", examples=["2026-09-28T08:14:03Z"])]
-    median_price_decrease_percent: Annotated[Decimal | None, Field(examples=["-8.5"])]
-    """
-    Median percentage change of the price decreases, truncated to six fractional digits;
-    null without a decrease from a positive price.
-    """
-    median_price_increase_percent: Annotated[Decimal | None, Field(examples=["6.25"])]
-    stores: list[ActivityStore]
-    """
-    Stores with at least one event in the window.
-    """
-    to: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    totals: ActivityCounts
-
-
-class AssortmentOverlapAnalysis(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    analysis_id: Annotated[str, Field(examples=["price_position"])]
-    """
-    Known values: `price_position`, `price_movements`, `assortment_overlap`, `availability_changes`. Others may be added.
-    """
-    coverage: AssortmentOverlapCoverage
-    data: list[AssortmentOverlapGroup]
-    """
-    At most `limit` groups of evidence, sorted as their rows, ties by their first Variant;
-    the summary and coverage span the whole scope.
-    """
-    freshness: AnalysisFreshness
-    generated_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    issues: list[AnalysisIssue]
-    scope: AssortmentOverlapScope
-    status: AnalysisStatus
-    summary: AssortmentOverlapSummary
-
-
-class AvailabilityChangeGroup(BaseModel):
-    """
-    Availability changes that differ only in their options, as one: a Store's and seller's
-    series of one Product, or of one Listing while unmatched, with the same previous state,
-    current state and transition.
-    """
-
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    count: Annotated[int, Field(ge=0)]
-    """
-    Rows in the group; `members` lists the first 1,000.
-    """
-    members: list[AvailabilityChangeRow]
-    """
-    The group's rows in the answer's order, then by id.
-    """
-    options_shared: Annotated[dict[str, str], Field(examples=[{"color": "Black"}])]
-    """
-    The option keys every member states, with the one value they all state.
-    """
-    options_varying: list[OptionDimension]
-    """
-    The option keys whose values differ between members, or that some members do not
-    state.
-    """
-
-
-class AvailabilityChangesAnalysis(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    analysis_id: Annotated[str, Field(examples=["price_position"])]
-    """
-    Known values: `price_position`, `price_movements`, `assortment_overlap`, `availability_changes`. Others may be added.
-    """
-    coverage: AvailabilityChangesCoverage
-    data: list[AvailabilityChangeGroup]
-    """
-    At most `limit` groups of evidence, newest observation of the group first, ties by
-    their first series; the summary and coverage span the whole scope.
-    """
-    freshness: AnalysisFreshness
-    generated_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    issues: list[AnalysisIssue]
-    scope: AvailabilityChangesScope
-    status: AnalysisStatus
-    summary: AvailabilityChangesSummary
-
-
 class ChangeGroupMember(BaseModel):
     """
     One Change of a group. A Listing group has one member, without a SKU.
@@ -2563,6 +1802,11 @@ class ChangeGroupMember(BaseModel):
     before_availability: OfferAvailability | None
     before_offer: ChangeOffer | None
     before_price: PriceAmount | None
+    change_percent: Decimal | None
+    """
+    A price move, in percent of the price before; null for the other kinds.
+    """
+    current: ChangeCurrent | None
     detected_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     """
     When the producer wrote it; `observed_at` defines the window.
@@ -2587,6 +1831,10 @@ class ChangeGroupMember(BaseModel):
     The SKU's current Product; null for a Listing Change and until matching has matched
     the SKU.
     """
+    promotional: bool
+    """
+    A price move whose new price shows against a compare-at price above it.
+    """
     seller: str
     """
     The offer's seller as observed; empty for a Listing or SKU Change.
@@ -2598,6 +1846,12 @@ class ChangeGroupMember(BaseModel):
     sku_id: Annotated[str | None, Field(examples=["6718083383825458800"])]
     """
     The SKU of a SKU or offer Change; null for a Listing Change.
+    """
+    still_in_effect: bool | None
+    """
+    Whether what the Change did still shows: the price it moved to, the sale it started or
+    ended, the compare-at price, the availability, or whether the Listing, SKU or series is
+    still listed or still gone. Null for a content Change, and while no state is known.
     """
     variant_id: Annotated[str | None, Field(examples=["233680273479376902"])]
     """
@@ -2766,34 +2020,6 @@ class PdpPage(BaseModel):
     """
 
 
-class PricePositionGroup(BaseModel):
-    """
-    Rows of price position that one Product gives with the same result, as one: its Variants
-    with the same prices, rank and Store count.
-    """
-
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    count: Annotated[int, Field(ge=0)]
-    """
-    Rows in the group; `members` lists the first 1,000.
-    """
-    members: list[PricePositionRow]
-    """
-    The group's rows in the answer's order, then by id.
-    """
-    options_shared: Annotated[dict[str, str], Field(examples=[{"color": "Black"}])]
-    """
-    The option keys every member states, with the one value they all state.
-    """
-    options_varying: list[OptionDimension]
-    """
-    The option keys whose values differ between members, or that some members do not
-    state.
-    """
-
-
 class Run(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -2811,8 +2037,6 @@ class Run(BaseModel):
     """
     id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
     in_queue: Annotated[int, Field(ge=0)]
-    left_out: RunLeftOut | None
-    listing_count: RunListingCount | None
     name: Annotated[str, Field(examples=["example-store.com-US_4"])]
     new_pdps: Annotated[int, Field(examples=[40], ge=0)]
     """
@@ -2951,14 +2175,18 @@ class ScheduleUpdateParams(BaseModel):
 
 class ChangeGroup(BaseModel):
     """
-    The Changes one read or check observed on a Listing that share an entity, an event and,
-    for offers, the market: a page's price moving for several sizes is one group.
+    The Changes one read or check observed on a Listing that share a kind and, for offers, the
+    market: a page's price cut for several sizes is one group.
     """
 
     model_config = ConfigDict(
         extra="allow",
     )
     brand: Annotated[str, Field(examples=["Northwind"])]
+    change_percent: Decimal | None
+    """
+    A price group's largest move, in percent of the price before; null for the other kinds.
+    """
     check_id: str | None
     condition: str | None
     count: Annotated[int, Field(ge=0)]
@@ -2984,6 +2212,14 @@ class ChangeGroup(BaseModel):
     the same one, else the Listing's first image; null when neither has one. A Listing
     group takes the Listing's first image.
     """
+    kind: Annotated[str, Field(examples=["price_decrease"])]
+    """
+    What a Change did. The kinds split every Change, so their counts add up to the Changes:
+    price, compare-at and availability moves of an offer series, additions, removals and returns
+    of a Listing, a SKU or a series, and content edits.
+
+    Known values: `price_decrease`, `price_increase`, `sale_started`, `sale_ended`, `compare_at_changed`, `out_of_stock`, `back_in_stock`, `availability_changed`, `listing_added`, `listing_removed`, `listing_back`, `sku_added`, `sku_removed`, `sku_back`, `offer_added`, `offer_removed`, `offer_back`, `content_changed`. Others may be added.
+    """
     listing_id: Annotated[str, Field(examples=["1780130042449153771"])]
     members: list[ChangeGroupMember]
     """
@@ -3004,6 +2240,11 @@ class ChangeGroup(BaseModel):
     state.
     """
     pdp_id: Annotated[str | None, Field(examples=["234070802181193728"])]
+    promotional: bool
+    """
+    Every Change of the group is a price move whose new price shows against a compare-at
+    price above it.
+    """
     run_id: Annotated[str, Field(examples=["kh72p9xq4c8v1m6z3t5r0n8wbd2f4hje"])]
     """
     The Run the Changes were observed in; empty when an Import observed them.
@@ -3022,29 +2263,19 @@ class ChangeGroup(BaseModel):
 class ChangeGroupPage(BaseModel):
     """
     The Changes of a range grouped by observation: one group per read or check of a Listing,
-    entity, event and, for offers, market.
+    kind and, for offers, market.
     """
 
     model_config = ConfigDict(
         extra="allow",
     )
-    change_count: Annotated[int, Field(ge=0)]
-    """
-    Changes in the range under the filters, exact.
-    """
-    count: Annotated[int, Field(ge=0)]
-    """
-    Groups in the range under the filters, the rows `data` pages through: exact up to
-    131,072, an estimate above.
-    """
     countries: list[CountryCode]
     """
-    Countries with visible Changes in this organization's range, independent of filters and
-    pagination.
+    The countries of this organization's Stores, to filter by.
     """
     data: list[ChangeGroup]
     """
-    At most `limit` groups, each whole.
+    At most `limit` groups, each whole. `/v1/changes/summary` counts the range's Changes.
     """
     from_: Annotated[AwareDatetime, Field(alias="from", examples=["2026-09-28T08:14:03Z"])]
     """
@@ -3054,32 +2285,8 @@ class ChangeGroupPage(BaseModel):
         str | None, Field(examples=["eyJ2ZXJzaW9uIjoxLCJhZnRlciI6IjIzNDA3MDgwMjE4MTE5MzcyOCJ9"])
     ]
     """
-    Opaque cursor for the next page; `null` on the final page.
-    """
-    summary: list[ChangeCount]
-    """
-    Changes by entity and event under the filters.
+    Opaque cursor for the next page; `null` on the final page. A page looks through at most
+    a million Changes, so one whose groups hold more can have fewer than `limit` groups and
+    a next page.
     """
     to: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-
-
-class PricePositionAnalysis(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    analysis_id: Annotated[str, Field(examples=["price_position"])]
-    """
-    Known values: `price_position`, `price_movements`, `assortment_overlap`, `availability_changes`. Others may be added.
-    """
-    coverage: PricePositionCoverage
-    data: list[PricePositionGroup]
-    """
-    At most `limit` groups of evidence, sorted as their rows, ties by their first Variant;
-    the summary and coverage span the whole scope.
-    """
-    freshness: AnalysisFreshness
-    generated_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
-    issues: list[AnalysisIssue]
-    scope: PricePositionScope
-    status: AnalysisStatus
-    summary: PricePositionSummary

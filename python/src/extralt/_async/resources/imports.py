@@ -6,12 +6,11 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
+from ..._files import aread_chunks
 from ..._jobs import IMPORT
 from ..._operation import operation
 from ...types import CountryCode, Import, LanguageCode
 from .._resource import AsyncResource
-
-CHUNK_SIZE = 1024 * 1024
 
 
 class AsyncImports(AsyncResource):
@@ -46,7 +45,7 @@ class AsyncImports(AsyncResource):
             file_name = file_name or path.name
 
             def content() -> AsyncIterator[bytes]:
-                return _read_chunks(path)
+                return aread_chunks(path)
 
         guessed = mimetypes.guess_type(file_name)[0] if file_name else None
         return await self._start(
@@ -76,9 +75,3 @@ class AsyncImports(AsyncResource):
     ) -> Import:
         """Waits until the Import is completed. Raises `JobFailedError` if it failed."""
         return await self._wait(IMPORT, import_id, timeout=timeout, poll_interval=poll_interval)
-
-
-async def _read_chunks(path: Path) -> AsyncIterator[bytes]:
-    with path.open("rb") as file:
-        while chunk := file.read(CHUNK_SIZE):
-            yield chunk
