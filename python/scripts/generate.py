@@ -142,9 +142,11 @@ def generate_sync(source: Path, target: Path) -> None:
     replacements.update(
         {
             "AsyncHTTP": "SyncHTTP",
+            "AbstractAsyncContextManager": "AbstractContextManager",
             "aclose": "close",
             "aread": "read",
             "aiter_bytes": "iter_bytes",
+            "aread_chunks": "read_chunks",
             "awrite_chunks": "write_chunks",
             "anyio": "time",
         }

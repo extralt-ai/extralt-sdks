@@ -9,11 +9,15 @@ import httpx
 from .._base import configure_logging, default_headers, resolve_api_key, validate_base_url
 from .._constants import DEFAULT_BASE_URL, DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT
 from ._http import SyncHTTP
-from .resources.explore import Changes, Entities, Products, Variants
+from .resources.changes import Changes
+from .resources.entities import Entities
 from .resources.imports import Imports
 from .resources.pdps import Pdps
-from .resources.runs import Runs, Schedules
+from .resources.products import Products
+from .resources.runs import Runs
+from .resources.schedules import Schedules
 from .resources.stores import Stores
+from .resources.variants import Variants
 from .resources.webhooks import Webhooks
 
 

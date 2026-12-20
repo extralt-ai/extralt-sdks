@@ -143,10 +143,10 @@ const imported = await client.imports.create(catalog, {
 });
 ```
 
-## Explore
+## Analytics
 
-Explore reads the observed market across Stores: Products and Variants with each Store's prices,
-stock and sales, how the Stores compare, offers and Changes.
+Analytics reads the observed market across Stores: Products and Variants with each Store's
+prices, stock and sales, how the Stores compare, offers and Changes.
 
 ```ts
 const facets = await client.products.facets();
@@ -198,7 +198,7 @@ for await (const group of client.changes.list({
 }
 ```
 
-A market is one country, condition and currency, and Explore never compares across markets. Pass
+A market is one country, condition and currency, and no answer compares across markets. Pass
 `country`, `condition` and `currency`, or leave them out for the market of `product_id`, else the
 organization's market with the most Products at two Stores or more; every answer names the
 market it read as `market`. A row has a cell per Store that offers it, and its figures count

@@ -39,6 +39,38 @@ def test_every_operation_has_exactly_one_method(client_class: type) -> None:
     assert set(sdk_methods(client_class(api_key="k"))) == set(spec.operations())
 
 
+# Arguments of the SDK's own: the upload and its media type, how long to wait, and the timeout.
+SDK_ARGUMENTS = frozenset({"self", "file", "content_type", "wait", "timeout"})
+
+
+def documented_parameters(operation_id: str) -> set[str]:
+    """The operation's path, query and header parameters and JSON body fields, as Python names."""
+    _, _, operation = spec.operations()[operation_id]
+    names = {
+        parameter["name"].lower().replace("-", "_") for parameter in operation.get("parameters", [])
+    }
+    content = operation.get("requestBody", {}).get("content", {})
+    body = content.get("application/json", {}).get("schema")
+    if body is not None:
+        if "$ref" in body:
+            body = spec.components()["schemas"][body["$ref"].split("/")[-1]]
+        names |= set(body.get("properties", {}))
+    return names
+
+
+@pytest.mark.parametrize("operation_id", sorted(spec.operations()))
+def test_every_method_takes_every_documented_parameter(operation_id: str) -> None:
+    client = Extralt(api_key="k")
+    path = sdk_methods(client)[operation_id]
+    resource_name, method_name = path.split(".")
+    method = getattr(type(getattr(client, resource_name)), method_name)
+    # `from_` stands for `from`, a Python keyword.
+    taken = {name.rstrip("_") for name in inspect.signature(method).parameters} - SDK_ARGUMENTS
+    documented = documented_parameters(operation_id)
+    assert not documented - taken, f"{path}() does not take {sorted(documented - taken)}"
+    assert not taken - documented, f"{path}() takes undocumented {sorted(taken - documented)}"
+
+
 START = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 
 Call = Callable[[Extralt], Any]

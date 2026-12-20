@@ -8,11 +8,15 @@ import httpx
 from .._base import configure_logging, default_headers, resolve_api_key, validate_base_url
 from .._constants import DEFAULT_BASE_URL, DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT
 from ._http import AsyncHTTP
-from .resources.explore import AsyncChanges, AsyncEntities, AsyncProducts, AsyncVariants
+from .resources.changes import AsyncChanges
+from .resources.entities import AsyncEntities
 from .resources.imports import AsyncImports
 from .resources.pdps import AsyncPdps
-from .resources.runs import AsyncRuns, AsyncSchedules
+from .resources.products import AsyncProducts
+from .resources.runs import AsyncRuns
+from .resources.schedules import AsyncSchedules
 from .resources.stores import AsyncStores
+from .resources.variants import AsyncVariants
 from .resources.webhooks import AsyncWebhooks
 
 

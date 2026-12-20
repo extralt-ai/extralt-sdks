@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager
 
 from ..._operation import operation
 from ...types import ExportFormat, Pdp, PdpBodyList, PdpCount, PdpPage, PdpRaw
@@ -78,8 +77,7 @@ class AsyncPdps(AsyncResource):
         return result.count
 
     @operation("export_pdps")
-    @asynccontextmanager
-    async def export(
+    def export(
         self,
         *,
         run_id: str | None = None,
@@ -87,14 +85,14 @@ class AsyncPdps(AsyncResource):
         format: ExportFormat | None = None,
         include_raw: bool | None = None,
         timeout: float | None = None,
-    ) -> AsyncGenerator[AsyncBinaryStream]:
+    ) -> AbstractAsyncContextManager[AsyncBinaryStream]:
         """Streams every PDP of a Run or Import as Parquet (default) or JSON Lines.
 
         `include_raw=True` adds every raw body's text, which makes the file much larger. Use it
         as a context manager and read the stream inside the block, for example with
         `write_to(path)`.
         """
-        response = await self._http.request(
+        return self._download(
             "export_pdps",
             params={
                 "run_id": run_id,
@@ -103,12 +101,7 @@ class AsyncPdps(AsyncResource):
                 "include_raw": include_raw,
             },
             timeout=timeout,
-            stream=True,
         )
-        try:
-            yield AsyncBinaryStream(response)
-        finally:
-            await response.aclose()
 
     @operation("get_pdp")
     async def get(self, pdp_id: str, *, timeout: float | None = None) -> Pdp:

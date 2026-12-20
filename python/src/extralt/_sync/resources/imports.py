@@ -7,12 +7,11 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from ..._files import read_chunks
 from ..._jobs import IMPORT
 from ..._operation import operation
 from ...types import CountryCode, Import, LanguageCode
 from .._resource import Resource
-
-CHUNK_SIZE = 1024 * 1024
 
 
 class Imports(Resource):
@@ -47,7 +46,7 @@ class Imports(Resource):
             file_name = file_name or path.name
 
             def content() -> Iterator[bytes]:
-                return _read_chunks(path)
+                return read_chunks(path)
 
         guessed = mimetypes.guess_type(file_name)[0] if file_name else None
         return self._start(
@@ -77,9 +76,3 @@ class Imports(Resource):
     ) -> Import:
         """Waits until the Import is completed. Raises `JobFailedError` if it failed."""
         return self._wait(IMPORT, import_id, timeout=timeout, poll_interval=poll_interval)
-
-
-def _read_chunks(path: Path) -> Iterator[bytes]:
-    with path.open("rb") as file:
-        while chunk := file.read(CHUNK_SIZE):
-            yield chunk

@@ -54,7 +54,8 @@ is not part of the contract, so a document that differs only by it leaves `opena
 
 The Spec sync workflow runs `just spec` against production every day and opens a pull request when
 the contract has changed. A failing coverage test on it means the API gained an operation that
-needs an SDK method; add it to that pull request. To prepare for a change that is only on staging,
+needs an SDK method, or a parameter that a Python method does not take yet; add it to that pull
+request. To prepare for a change that is only on staging,
 run the workflow by hand from the Actions tab with `staging` as its source.
 
 ## Staging tests
