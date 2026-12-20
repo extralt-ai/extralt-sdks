@@ -38,7 +38,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         with:
-          just-version: 1.50.0
+          just-version: 1.59.0
 
       # A sync pull request that is still open is continued, so commits added to it are kept.
       - name: Continue the open sync pull request

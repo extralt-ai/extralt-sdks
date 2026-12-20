@@ -32,7 +32,7 @@ check-typescript:
 
 # GitHub Actions workflows and the Dependabot configuration, audited by zizmor.
 check-workflows:
-	uvx zizmor@1.30.1 .
+	uvx zizmor@1.33.1 .
 
 # Format and fix both SDKs in place.
 format:
