@@ -30,7 +30,9 @@ clients for the public Extralt API v1, described by `openapi.json`.
   that unasync can convert: import `sleep` from `anyio` and use no other anyio API there. Code that
   needs a different sync and async implementation lives outside `_async/`, as `_files.py` does.
 - Every resource method that calls the API marks its operation (`@operation("create_run")` in
-  Python, the operation ID in TypeScript); the coverage test relies on it.
+  Python, the operation ID in TypeScript); the coverage tests rely on it. A Python method takes
+  every parameter its operation documents, which a contract test checks; TypeScript methods take
+  the generated parameter types.
 - Responses are constructed, not validated, so additive v1 changes never break parsing. Requests are
   not validated client-side; the API is authoritative.
 - The TypeScript package exports the API's schemas by name and none of the type generator's own

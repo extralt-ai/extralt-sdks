@@ -7,6 +7,7 @@ const LATER = '2026-01-31T00:00:00Z';
 
 type Call = (client: Extralt) => Promise<unknown>;
 const STORE = 'example-store.com-US';
+const OTHER_STORE = 'example-outlet.com-US';
 const SCOPE = { pages: ['https://www.example-store.com/collections/running'] };
 
 const CALLS: Record<string, Call> = {
@@ -57,26 +58,60 @@ const CALLS: Record<string, Call> = {
       { wait: false },
     ),
   get_import: (c) => c.imports.get('import_1'),
-  get_coverage: (c) => c.coverage.get(),
-  get_facets: (c) => c.facets.get({ country: 'US', condition: 'new', limit: 20 }),
-  get_activity: (c) => c.activity.get({ from: START, bucket: 'day' }),
-  list_activity_events: (c) =>
-    c.activity
-      .events({ from: START, to: LATER, kind: 'price_decrease', limit: 5, cursor: 'c' })
-      .firstPage(),
   search_entities: (c) => c.entities.search({ kind: 'listing', search: 'shoe' }),
   list_changes: (c) =>
     c.changes
-      .list({ from: START, to: LATER, event: 'price_changed', condition: 'unknown', limit: 50 })
+      .list({
+        from: START,
+        to: LATER,
+        kind: 'price_decrease,sale_started',
+        store_id: `${STORE},${OTHER_STORE}`,
+        condition: 'unknown',
+        source_kind: 'run',
+        sort: 'largest',
+        limit: 50,
+      })
       .firstPage(),
+  get_changes_summary: (c) =>
+    c.changes.summary({
+      from: START,
+      group_by: 'brand',
+      category_id: 'aa-8-8',
+      include_implied: true,
+      limit: 20,
+    }),
   list_products: (c) =>
     c.products
-      .list({ country: 'US', brand: 'Northwind', sort: 'lowest_price_asc', limit: 25 })
+      .list({
+        country: 'US',
+        currency: 'USD',
+        brand: 'Northwind',
+        carried_by: STORE,
+        not_carried_by: OTHER_STORE,
+        compare_from: STORE,
+        below_by: '2.5',
+        sort: 'gap_desc',
+        limit: 25,
+      })
       .firstPage(),
+  get_product_facets: (c) => c.products.facets({ country: 'US', q: 'trail runner', limit: 20 }),
   list_variants: (c) =>
     c.variants
-      .list({ product_id: '233680273479376896', sort: 'median_price_desc', limit: 25 })
+      .list({
+        product_id: '233680273479376896',
+        in_stock_at: STORE,
+        max_stores: 1,
+        stores: STORE,
+        sort: 'spread',
+        limit: 25,
+      })
       .firstPage(),
+  export_variants: async (c) =>
+    (
+      await c.variants.export({ country: 'US', on_sale_at: STORE, format: 'parquet' })
+    ).arrayBuffer(),
+  get_stores_summary: (c) =>
+    c.stores.summary({ country: 'US', compare_from: STORE, below_by: '5', min_stores: 2 }),
   get_variant: (c) => c.variants.get('9007199254740993'),
   list_variant_offers: (c) => c.variants.offers('1', { limit: 25 }),
   list_variant_history: (c) =>
@@ -89,30 +124,7 @@ const CALLS: Record<string, Call> = {
         interval: 'raw',
       })
       .firstPage(),
-  get_variant_price_series: (c) =>
-    c.variants.priceSeries('1', {
-      from: START,
-      to: LATER,
-      currency: 'USD',
-      condition: 'new',
-    }),
-  analyze_price_position: (c) =>
-    c.analyses.pricePosition({ reference_store_id: STORE, country: 'US', currency: 'USD' }),
-  analyze_price_movements: (c) =>
-    c.analyses.priceMovements({
-      from: START,
-      country: 'US',
-      currency: 'USD',
-      sort: 'absolute_change_desc',
-    }),
-  analyze_availability_changes: (c) =>
-    c.analyses.availabilityChanges({ from: START, country: 'US', condition: 'new' }),
-  analyze_assortment_overlap: (c) =>
-    c.analyses.assortmentOverlap({
-      reference_store_id: STORE,
-      comparison_store_id: 'other-store.com-US',
-      country: 'US',
-    }),
+  get_variant_price_series: (c) => c.variants.priceSeries('1', { from: START, to: LATER }),
   create_webhook: (c) =>
     c.webhooks.create({
       url: 'https://hooks.example.com/extralt',

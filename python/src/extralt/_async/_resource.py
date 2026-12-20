@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import time
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import asynccontextmanager
 from typing import Any, TypeVar
 
 from anyio import sleep
@@ -11,6 +13,7 @@ from .._construct import construct
 from .._exceptions import APITimeoutError, JobFailedError, WaitTimeoutError
 from .._jobs import J, JobKind
 from ._http import AsyncHTTP
+from ._streaming import AsyncBinaryStream
 
 T = TypeVar("T")
 
@@ -22,6 +25,19 @@ class AsyncResource:
     async def _call(self, operation_id: str, result_type: type[T], **request: Any) -> T:
         response = await self._http.request(operation_id, **request)
         return construct(result_type, response.json())
+
+    @asynccontextmanager
+    async def _download(
+        self, operation_id: str, *, params: Mapping[str, Any], timeout: float | None
+    ) -> AsyncGenerator[AsyncBinaryStream]:
+        """Streams a binary response, which the caller reads inside the block that opens it."""
+        response = await self._http.request(
+            operation_id, params=params, timeout=timeout, stream=True
+        )
+        try:
+            yield AsyncBinaryStream(response)
+        finally:
+            await response.aclose()
 
     async def _start(
         self,

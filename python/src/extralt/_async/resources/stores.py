@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from decimal import Decimal
+
 from ..._base import json_body
 from ..._jobs import STORE
 from ..._operation import operation
-from ...types import CountryCode, Store, StorePage
+from ...types import CountryCode, CurrencyCode, MarketStores, OfferCondition, Store, StorePage
 from .._pagination import AsyncPaginator
 from .._resource import AsyncResource
 
@@ -52,7 +54,8 @@ class AsyncStores(AsyncResource):
         """Lists the tracked Stores, newest first, with their crawler and current state.
 
         `max_staleness_days` is how far a Listing's latest read may trail the Store's newest
-        before it counts as stale; 30 by default.
+        before it counts in `stale_listings`; 30 by default. `summary()` compares the Stores of
+        one market.
         """
         return AsyncPaginator(
             self._http,
@@ -60,6 +63,65 @@ class AsyncStores(AsyncResource):
             StorePage,
             items="data",
             params={"max_staleness_days": max_staleness_days, "limit": limit, "cursor": cursor},
+        )
+
+    @operation("get_stores_summary")
+    async def summary(
+        self,
+        *,
+        country: CountryCode | None = None,
+        condition: OfferCondition | None = None,
+        currency: CurrencyCode | None = None,
+        brand: str | None = None,
+        category_id: str | None = None,
+        q: str | None = None,
+        product_id: str | None = None,
+        compare_from: str | None = None,
+        below_by: Decimal | float | str | None = None,
+        below_at: str | None = None,
+        carried_by: str | None = None,
+        not_carried_by: str | None = None,
+        in_stock_at: str | None = None,
+        out_of_stock_at: str | None = None,
+        on_sale_at: str | None = None,
+        cheapest_at: str | None = None,
+        not_cheapest_at: str | None = None,
+        min_stores: int | None = None,
+        max_stores: int | None = None,
+        timeout: float | None = None,
+    ) -> MarketStores:
+        """How the Stores of one market compare, the most Variants first: each Store's Products
+        and Variants, those only it offers, its stock and sales, how often it is cheapest, where
+        it prices against the market and its price index.
+
+        The market and the filters work as in `products.list()`. With `compare_from`, each
+        Store's `compared` holds its comparison with that Store.
+        """
+        return await self._call(
+            "get_stores_summary",
+            MarketStores,
+            params={
+                "country": country,
+                "condition": condition,
+                "currency": currency,
+                "brand": brand,
+                "category_id": category_id,
+                "q": q,
+                "product_id": product_id,
+                "compare_from": compare_from,
+                "below_by": below_by,
+                "below_at": below_at,
+                "carried_by": carried_by,
+                "not_carried_by": not_carried_by,
+                "in_stock_at": in_stock_at,
+                "out_of_stock_at": out_of_stock_at,
+                "on_sale_at": on_sale_at,
+                "cheapest_at": cheapest_at,
+                "not_cheapest_at": not_cheapest_at,
+                "min_stores": min_stores,
+                "max_stores": max_stores,
+            },
+            timeout=timeout,
         )
 
     @operation("get_store")

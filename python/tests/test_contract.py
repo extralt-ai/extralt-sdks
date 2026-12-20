@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import inspect
 from collections.abc import Callable
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -36,6 +37,38 @@ def sdk_methods(client: Extralt | AsyncExtralt) -> dict[str, str]:
 @pytest.mark.parametrize("client_class", [Extralt, AsyncExtralt])
 def test_every_operation_has_exactly_one_method(client_class: type) -> None:
     assert set(sdk_methods(client_class(api_key="k"))) == set(spec.operations())
+
+
+# Arguments of the SDK's own: the upload and its media type, how long to wait, and the timeout.
+SDK_ARGUMENTS = frozenset({"self", "file", "content_type", "wait", "timeout"})
+
+
+def documented_parameters(operation_id: str) -> set[str]:
+    """The operation's path, query and header parameters and JSON body fields, as Python names."""
+    _, _, operation = spec.operations()[operation_id]
+    names = {
+        parameter["name"].lower().replace("-", "_") for parameter in operation.get("parameters", [])
+    }
+    content = operation.get("requestBody", {}).get("content", {})
+    body = content.get("application/json", {}).get("schema")
+    if body is not None:
+        if "$ref" in body:
+            body = spec.components()["schemas"][body["$ref"].split("/")[-1]]
+        names |= set(body.get("properties", {}))
+    return names
+
+
+@pytest.mark.parametrize("operation_id", sorted(spec.operations()))
+def test_every_method_takes_every_documented_parameter(operation_id: str) -> None:
+    client = Extralt(api_key="k")
+    path = sdk_methods(client)[operation_id]
+    resource_name, method_name = path.split(".")
+    method = getattr(type(getattr(client, resource_name)), method_name)
+    # `from_` stands for `from`, a Python keyword.
+    taken = {name.rstrip("_") for name in inspect.signature(method).parameters} - SDK_ARGUMENTS
+    documented = documented_parameters(operation_id)
+    assert not documented - taken, f"{path}() does not take {sorted(documented - taken)}"
+    assert not taken - documented, f"{path}() takes undocumented {sorted(taken - documented)}"
 
 
 START = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
@@ -93,31 +126,44 @@ CALLS: dict[str, Call] = {
         wait=False,
     ),
     "get_import": lambda c: c.imports.get("import_1"),
-    "get_coverage": lambda c: c.coverage.get(),
-    "get_facets": lambda c: c.facets.get(country="US", condition="new", limit=20),
-    "get_activity": lambda c: c.activity.get(from_=START, bucket="day"),
-    "list_activity_events": lambda c: c.activity.events(
-        from_="2026-01-01T00:00:00Z",
-        to="2026-01-08T00:00:00Z",
-        kind="price_decrease",
-        limit=5,
-        cursor="c",
-    ).first_page(),
     "search_entities": lambda c: c.entities.search(kind="listing", search="shoe"),
     "list_changes": lambda c: c.changes.list(
         from_=START,
         to=START + dt.timedelta(days=30),
-        event="price_changed",
-        exclude_added=True,
+        kind="price_decrease,sale_started",
+        store_id="example-store.com-US,example-outlet.com-US",
         condition="unknown",
+        source_kind="run",
+        sort="largest",
         limit=50,
     ).first_page(),
+    "get_changes_summary": lambda c: c.changes.summary(
+        from_=START, group_by="brand", category_id="aa-8-8", include_implied=True, limit=20
+    ),
     "list_products": lambda c: c.products.list(
-        country="US", brand="Northwind", sort="lowest_price_asc", limit=25
+        country="US",
+        currency="USD",
+        brand="Northwind",
+        carried_by="example-store.com-US",
+        not_carried_by="example-outlet.com-US",
+        compare_from="example-store.com-US",
+        below_by=Decimal("2.5"),
+        sort="gap_desc",
+        limit=25,
     ).first_page(),
+    "get_product_facets": lambda c: c.products.facets(country="US", q="trail runner", limit=20),
     "list_variants": lambda c: c.variants.list(
-        product_id="233680273479376896", sort="median_price_desc", limit=25
+        product_id="233680273479376896",
+        in_stock_at="example-store.com-US",
+        max_stores=1,
+        stores="example-store.com-US",
+        sort="spread",
+        limit=25,
     ).first_page(),
+    "export_variants": lambda c: _export_variants(c),
+    "get_stores_summary": lambda c: c.stores.summary(
+        country="US", compare_from="example-store.com-US", below_by=5, min_stores=2
+    ),
     "get_variant": lambda c: c.variants.get("9007199254740993"),
     "list_variant_offers": lambda c: c.variants.offers("1", limit=25),
     "list_variant_history": lambda c: c.variants.history(
@@ -129,25 +175,7 @@ CALLS: dict[str, Call] = {
         interval="raw",
     ).first_page(),
     "get_variant_price_series": lambda c: c.variants.price_series(
-        "1",
-        from_=START,
-        to=START + dt.timedelta(days=30),
-        currency="USD",
-        condition="new",
-    ),
-    "analyze_price_position": lambda c: c.analyses.price_position(
-        reference_store_id="example-store.com-US", country="US", currency="USD"
-    ),
-    "analyze_price_movements": lambda c: c.analyses.price_movements(
-        from_=START, country="US", currency="USD", sort="absolute_change_desc"
-    ),
-    "analyze_availability_changes": lambda c: c.analyses.availability_changes(
-        from_=START, country="US", condition="new"
-    ),
-    "analyze_assortment_overlap": lambda c: c.analyses.assortment_overlap(
-        reference_store_id="example-store.com-US",
-        comparison_store_id="example-outlet.com-US",
-        country="US",
+        "1", from_=START, to=START + dt.timedelta(days=30)
     ),
     "create_webhook": lambda c: c.webhooks.create(
         url="https://hooks.example.com/extralt",
@@ -163,6 +191,13 @@ CALLS: dict[str, Call] = {
 
 def _export(client: Extralt) -> bytes:
     with client.pdps.export(run_id="run_1", format="jsonl", include_raw=True) as stream:
+        return b"".join(stream.iter_bytes())
+
+
+def _export_variants(client: Extralt) -> bytes:
+    with client.variants.export(
+        country="US", on_sale_at="example-store.com-US", format="parquet"
+    ) as stream:
         return b"".join(stream.iter_bytes())
 
 

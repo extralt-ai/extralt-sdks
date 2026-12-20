@@ -89,15 +89,15 @@ def test_changes_page_through_groups_keeping_the_first_pages_range() -> None:
         )
 
     groups = client(httpx.MockTransport(handler)).changes.list(
-        from_="2026-01-01T00:00:00Z", to="2026-01-31T00:00:00Z", event="price_changed"
+        from_="2026-01-01T00:00:00Z", to="2026-01-31T00:00:00Z", kind="price_decrease"
     )
     assert [group.observation_id for group in groups] == ["1", "2"]
     assert [dict(params) for params in sent] == [
-        {"from": "2026-01-01T00:00:00Z", "to": "2026-01-31T00:00:00Z", "event": "price_changed"},
+        {"from": "2026-01-01T00:00:00Z", "to": "2026-01-31T00:00:00Z", "kind": "price_decrease"},
         {
             "from": "2026-01-01T00:00:00Z",
             "to": "2026-01-31T00:00:00Z",
-            "event": "price_changed",
+            "kind": "price_decrease",
             "cursor": "2",
         },
     ]
@@ -330,6 +330,24 @@ def test_import_streams_a_file_with_its_media_type(tmp_path: Path) -> None:
     assert seen[0].headers["content-type"] == "text/csv"
     assert seen[0].url.params["file_name"] == "catalog.csv"
     assert seen[0].url.params["store_host"] == "www.example-store.com"
+
+
+@pytest.mark.anyio
+async def test_an_async_import_streams_a_file_larger_than_a_chunk(tmp_path: Path) -> None:
+    catalog = tmp_path / "catalog.jsonl"
+    catalog.write_bytes(b'{"sku":"1"}\n' * 300_000)  # over three 1 MiB chunks
+    received: list[bytes] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        received.append(await request.aread())
+        return httpx.Response(202, json=example("get_import"))
+
+    transport = httpx.MockTransport(handler)
+    async with AsyncExtralt(
+        api_key="k", http_client=httpx.AsyncClient(transport=transport)
+    ) as extralt:
+        await extralt.imports.create(catalog, store_host="www.example-store.com", wait=False)
+    assert received == [catalog.read_bytes()]
 
 
 def test_counting_pdps_returns_the_number() -> None:
