@@ -43,10 +43,7 @@ export interface TestWebhookEvent extends WebhookTestEvent {
  * than an exhaustive `never` check.
  */
 export type WebhookEvent =
-  | StoreWebhookEvent
-  | RunWebhookEvent
-  | ImportWebhookEvent
-  | TestWebhookEvent;
+  StoreWebhookEvent | RunWebhookEvent | ImportWebhookEvent | TestWebhookEvent;
 
 /** Request headers: a `Headers` object or a plain object such as Node.js's `request.headers`. */
 export type WebhookHeaders = Headers | Record<string, string | string[] | undefined>;
