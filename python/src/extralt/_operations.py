@@ -3,28 +3,26 @@
 from ._operation import Operation
 
 OPERATIONS: dict[str, Operation] = {
-    "get_activity": Operation("GET", "/v1/activity", idempotent=True, idempotency_key=False),
-    "list_activity_events": Operation(
-        "GET", "/v1/activity/events", idempotent=True, idempotency_key=False
-    ),
-    "analyze_assortment_overlap": Operation(
-        "GET", "/v1/analyses/assortment-overlap", idempotent=True, idempotency_key=False
-    ),
-    "analyze_availability_changes": Operation(
-        "GET", "/v1/analyses/availability-changes", idempotent=True, idempotency_key=False
-    ),
-    "analyze_price_movements": Operation(
-        "GET", "/v1/analyses/price-movements", idempotent=True, idempotency_key=False
-    ),
-    "analyze_price_position": Operation(
-        "GET", "/v1/analyses/price-position", idempotent=True, idempotency_key=False
-    ),
     "list_changes": Operation("GET", "/v1/changes", idempotent=True, idempotency_key=False),
-    "get_coverage": Operation("GET", "/v1/coverage", idempotent=True, idempotency_key=False),
-    "get_facets": Operation("GET", "/v1/facets", idempotent=True, idempotency_key=False),
+    "get_changes_summary": Operation(
+        "GET", "/v1/changes/summary", idempotent=True, idempotency_key=False
+    ),
     "create_import": Operation("POST", "/v1/imports", idempotent=True, idempotency_key=True),
     "get_import": Operation(
         "GET", "/v1/imports/{import_id}", idempotent=True, idempotency_key=False
+    ),
+    "export_market": Operation("GET", "/v1/market/export", idempotent=True, idempotency_key=False),
+    "get_market_facets": Operation(
+        "GET", "/v1/market/facets", idempotent=True, idempotency_key=False
+    ),
+    "list_market_products": Operation(
+        "GET", "/v1/market/products", idempotent=True, idempotency_key=False
+    ),
+    "get_market_stores": Operation(
+        "GET", "/v1/market/stores", idempotent=True, idempotency_key=False
+    ),
+    "list_market_variants": Operation(
+        "GET", "/v1/market/variants", idempotent=True, idempotency_key=False
     ),
     "list_pdps": Operation("GET", "/v1/pdps", idempotent=True, idempotency_key=False),
     "count_pdps": Operation("GET", "/v1/pdps/count", idempotent=True, idempotency_key=False),
@@ -36,7 +34,6 @@ OPERATIONS: dict[str, Operation] = {
     "get_pdp_raw": Operation(
         "GET", "/v1/pdps/{pdp_id}/raw/{name}", idempotent=True, idempotency_key=False
     ),
-    "list_products": Operation("GET", "/v1/products", idempotent=True, idempotency_key=False),
     "list_runs": Operation("GET", "/v1/runs", idempotent=True, idempotency_key=False),
     "create_run": Operation("POST", "/v1/runs", idempotent=True, idempotency_key=True),
     "get_run": Operation("GET", "/v1/runs/{run_id}", idempotent=True, idempotency_key=False),
@@ -71,7 +68,6 @@ OPERATIONS: dict[str, Operation] = {
     "untrack_store": Operation(
         "POST", "/v1/stores/{store_id}/untrack", idempotent=True, idempotency_key=False
     ),
-    "list_variants": Operation("GET", "/v1/variants", idempotent=True, idempotency_key=False),
     "get_variant": Operation(
         "GET", "/v1/variants/{variant_id}", idempotent=True, idempotency_key=False
     ),
