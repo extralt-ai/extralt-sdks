@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.0](https://github.com/extralt-ai/extralt-sdks/compare/python-v0.8.0...python-v0.9.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* the 2.7.0 contract: market Products, Variants and Stores, Changes summary ([#54](https://github.com/extralt-ai/extralt-sdks/issues/54))
+
+### Features
+
+* the 2.7.0 contract: market Products, Variants and Stores, Changes summary ([#54](https://github.com/extralt-ai/extralt-sdks/issues/54)) ([e008929](https://github.com/extralt-ai/extralt-sdks/commit/e008929f9a71aee10b5e3b19045823ce211a8beb))
+
 ## [0.8.0](https://github.com/extralt-ai/extralt-sdks/compare/python-v0.7.0...python-v0.8.0) (2026-12-11)
 
 
