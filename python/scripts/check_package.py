@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OLDEST_PYTHON = "3.11"
-NEWEST_PYTHON = "3.14"
+NEWEST_PYTHON = "3.15"
 
 
 def floors() -> list[str]:
@@ -51,7 +51,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as out:
         run("uv", "build", "--quiet", "--out-dir", out)
         dists = sorted(str(path) for path in Path(out).glob("extralt-*"))
-        run("uvx", "twine@6.2.0", "check", "--strict", *dists)
+        run("uvx", "twine@7.0.0", "check", "--strict", *dists)
 
         sdist = next(dist for dist in dists if dist.endswith(".tar.gz"))
         magics = tar_magics(sdist)
