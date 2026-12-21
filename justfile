@@ -8,7 +8,7 @@ default:
 # Run every check CI runs.
 check: check-python check-typescript check-workflows
 
-# Python: lockfile, generated sources, lint, types, tests on 3.11 to 3.14 and at the dependency floors, built package.
+# Python: lockfile, generated sources, lint, types, tests on 3.11 to 3.15 and at the dependency floors, built package.
 [working-directory: "python"]
 check-python:
 	uv lock --check
@@ -16,7 +16,7 @@ check-python:
 	uv run ruff format --check .
 	uv run ruff check .
 	uv run ty check
-	for python in 3.11 3.12 3.13 3.14; do uv run --isolated --python "$python" pytest -q || exit 1; done
+	for python in 3.11 3.12 3.13 3.14 3.15; do uv run --isolated --python "$python" pytest -q || exit 1; done
 	uv run --isolated --python 3.11 --resolution lowest-direct pytest -q
 	uv run scripts/check_package.py
 
@@ -32,7 +32,7 @@ check-typescript:
 
 # GitHub Actions workflows and the Dependabot configuration, audited by zizmor.
 check-workflows:
-	uvx zizmor@1.30.1 .
+	uvx zizmor@1.33.1 .
 
 # Format and fix both SDKs in place.
 format:

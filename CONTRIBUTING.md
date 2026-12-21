@@ -16,7 +16,7 @@ just generate          # rewrite both SDKs' generated sources from openapi.json
 ```
 
 `just check` runs each SDK as a release would: generated sources, lint and types, the tests on
-Python 3.11 to 3.14 and at the dependency floors, the README snippets, the built packages, and the
+Python 3.11 to 3.15 and at the dependency floors, the README snippets, the built packages, and the
 TypeScript build on Node.js 22 and current, Bun, Deno and Cloudflare Workers.
 
 Each package also works with its own tools alone:
