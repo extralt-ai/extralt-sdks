@@ -5958,7 +5958,7 @@
   "info": {
     "description": "Stable v1 API for product data extraction and ecommerce intelligence. Authentication is required for every API endpoint using an organization-bound Bearer API key. Mutating create/restart operations require an Idempotency-Key header.\n\nCompatible agents can use the same customer-facing capabilities through [Extralt MCP](https://extralt.com/docs/guides/using-mcp). MCP authenticates with the same API keys and publishes tool schemas separately from this REST contract.\n\n[Back to extralt.com](https://extralt.com)",
     "title": "Extralt API",
-    "version": "2.7.0"
+    "version": "2.7.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -15454,7 +15454,7 @@
             }
           },
           {
-            "description": "Daily end-state by default; raw returns the range start and every Change in it.",
+            "description": "Daily end-state by default; raw returns the range start and every Change in it. Either\nstarts at the Variant's first read in the market when that falls in the range.",
             "in": "query",
             "name": "interval",
             "required": false,

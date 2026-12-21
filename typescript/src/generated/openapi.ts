@@ -8665,7 +8665,10 @@ export interface operations {
                 cursor?: string;
                 /** @description Inclusive window start and exclusive end; at most 366 days. */
                 from: string;
-                /** @description Daily end-state by default; raw returns the range start and every Change in it. */
+                /**
+                 * @description Daily end-state by default; raw returns the range start and every Change in it. Either
+                 *     starts at the Variant's first read in the market when that falls in the range.
+                 */
                 interval?: components["schemas"]["HistoryInterval"];
                 limit?: number;
                 /** @description Only the offers of this Listing's SKUs that matching assigns to the Variant. */
