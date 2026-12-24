@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.10.0](https://github.com/extralt-ai/extralt-sdks/compare/typescript-v0.9.0...typescript-v0.10.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* the 2.8.0 contract: Compare, price and vertical filters, Product-level Changes ([#59](https://github.com/extralt-ai/extralt-sdks/issues/59))
+
+### Features
+
+* the 2.8.0 contract: Compare, price and vertical filters, Product-level Changes ([#59](https://github.com/extralt-ai/extralt-sdks/issues/59)) ([cf98550](https://github.com/extralt-ai/extralt-sdks/commit/cf985506d82b8d5ae75a4b3053eb63daebb89e20))
+
 ## [0.9.0](https://github.com/extralt-ai/extralt-sdks/compare/typescript-v0.8.0...typescript-v0.9.0) (2026-12-20)
 
 
