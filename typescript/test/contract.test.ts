@@ -68,6 +68,8 @@ const CALLS: Record<string, Call> = {
         store_id: `${STORE},${OTHER_STORE}`,
         condition: 'unknown',
         source_kind: 'run',
+        not_carried_by: OTHER_STORE,
+        grain: 'product',
         sort: 'largest',
         limit: 50,
       })
@@ -75,10 +77,29 @@ const CALLS: Record<string, Call> = {
   get_changes_summary: (c) =>
     c.changes.summary({
       from: START,
-      group_by: 'brand',
+      group_by: 'vertical',
       category_id: 'aa-8-8',
       include_implied: true,
       limit: 20,
+    }),
+  compare_stores: (c) =>
+    c.compare.stores({ country: 'US', compare_from: STORE, below_by: '5', min_stores: 2 }),
+  compare_store: (c) =>
+    c.compare.store(OTHER_STORE, {
+      compare_from: STORE,
+      group_by: 'price',
+      price_bands: '25,50,100',
+      limit: 10,
+    }),
+  compare_range: (c) =>
+    c.compare.range({ compare_from: STORE, only: 'yours', vertical_id: 'aa', group_by: 'brand' }),
+  compare_prices: (c) =>
+    c.compare.prices({
+      compare_from: STORE,
+      price_at: STORE,
+      min_price: '49.99',
+      max_price: '200',
+      group_by: 'category',
     }),
   list_products: (c) =>
     c.products
@@ -94,13 +115,16 @@ const CALLS: Record<string, Call> = {
         limit: 25,
       })
       .firstPage(),
-  get_product_facets: (c) => c.products.facets({ country: 'US', q: 'trail runner', limit: 20 }),
+  get_product_facets: (c) =>
+    c.products.facets({ country: 'US', q: 'trail runner', on_sale_at: STORE, limit: 20 }),
   list_variants: (c) =>
     c.variants
       .list({
         product_id: '233680273479376896',
         in_stock_at: STORE,
         max_stores: 1,
+        price_at: STORE,
+        min_price: '49.99',
         stores: STORE,
         sort: 'spread',
         limit: 25,
@@ -110,8 +134,6 @@ const CALLS: Record<string, Call> = {
     (
       await c.variants.export({ country: 'US', on_sale_at: STORE, format: 'parquet' })
     ).arrayBuffer(),
-  get_stores_summary: (c) =>
-    c.stores.summary({ country: 'US', compare_from: STORE, below_by: '5', min_stores: 2 }),
   get_variant: (c) => c.variants.get('9007199254740993'),
   list_variant_offers: (c) => c.variants.offers('1', { limit: 25 }),
   list_variant_history: (c) =>

@@ -134,11 +134,33 @@ CALLS: dict[str, Call] = {
         store_id="example-store.com-US,example-outlet.com-US",
         condition="unknown",
         source_kind="run",
+        not_carried_by="example-outlet.com-US",
+        grain="product",
         sort="largest",
         limit=50,
     ).first_page(),
     "get_changes_summary": lambda c: c.changes.summary(
-        from_=START, group_by="brand", category_id="aa-8-8", include_implied=True, limit=20
+        from_=START, group_by="vertical", category_id="aa-8-8", include_implied=True, limit=20
+    ),
+    "compare_stores": lambda c: c.compare.stores(
+        country="US", compare_from="example-store.com-US", below_by=5, min_stores=2
+    ),
+    "compare_store": lambda c: c.compare.store(
+        "example-outlet.com-US",
+        compare_from="example-store.com-US",
+        group_by="price",
+        price_bands="25,50,100",
+        limit=10,
+    ),
+    "compare_range": lambda c: c.compare.range(
+        compare_from="example-store.com-US", only="yours", vertical_id="aa", group_by="brand"
+    ),
+    "compare_prices": lambda c: c.compare.prices(
+        compare_from="example-store.com-US",
+        price_at="example-store.com-US",
+        min_price=Decimal("49.99"),
+        max_price=200,
+        group_by="category",
     ),
     "list_products": lambda c: c.products.list(
         country="US",
@@ -151,19 +173,20 @@ CALLS: dict[str, Call] = {
         sort="gap_desc",
         limit=25,
     ).first_page(),
-    "get_product_facets": lambda c: c.products.facets(country="US", q="trail runner", limit=20),
+    "get_product_facets": lambda c: c.products.facets(
+        country="US", q="trail runner", on_sale_at="example-store.com-US", limit=20
+    ),
     "list_variants": lambda c: c.variants.list(
         product_id="233680273479376896",
         in_stock_at="example-store.com-US",
         max_stores=1,
+        price_at="example-store.com-US",
+        min_price="49.99",
         stores="example-store.com-US",
         sort="spread",
         limit=25,
     ).first_page(),
     "export_variants": lambda c: _export_variants(c),
-    "get_stores_summary": lambda c: c.stores.summary(
-        country="US", compare_from="example-store.com-US", below_by=5, min_stores=2
-    ),
     "get_variant": lambda c: c.variants.get("9007199254740993"),
     "list_variant_offers": lambda c: c.variants.offers("1", limit=25),
     "list_variant_history": lambda c: c.variants.history(

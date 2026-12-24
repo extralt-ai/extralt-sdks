@@ -10,6 +10,7 @@ from .._base import configure_logging, default_headers, resolve_api_key, validat
 from .._constants import DEFAULT_BASE_URL, DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT
 from ._http import SyncHTTP
 from .resources.changes import Changes
+from .resources.compare import Compare
 from .resources.entities import Entities
 from .resources.imports import Imports
 from .resources.pdps import Pdps
@@ -55,6 +56,7 @@ class Extralt:
         self.imports = Imports(self._http)
         self.webhooks = Webhooks(self._http)
         self.changes = Changes(self._http)
+        self.compare = Compare(self._http)
         self.entities = Entities(self._http)
         self.products = Products(self._http)
         self.variants = Variants(self._http)

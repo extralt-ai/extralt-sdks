@@ -27,6 +27,7 @@ export type { JobOptions, WaitOptions } from './core/resource.js';
 export type { Budget, CallOptions, IdempotentCallOptions } from './core/types.js';
 export type * from './generated/schemas.js';
 export type { Changes } from './resources/changes.js';
+export type { Compare } from './resources/compare.js';
 export type { Entities } from './resources/entities.js';
 export type { ImportCreateQuery, Imports } from './resources/imports.js';
 export type { Pdps } from './resources/pdps.js';

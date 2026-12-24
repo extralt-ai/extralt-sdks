@@ -5,6 +5,10 @@ import type { operations } from './openapi.js';
 export const OPERATIONS: { readonly [K in keyof operations]: Operation } = {
   list_changes: { method: 'GET', path: '/v1/changes', idempotent: true, idempotencyKey: false },
   get_changes_summary: { method: 'GET', path: '/v1/changes/summary', idempotent: true, idempotencyKey: false },
+  compare_prices: { method: 'GET', path: '/v1/compare/prices', idempotent: true, idempotencyKey: false },
+  compare_range: { method: 'GET', path: '/v1/compare/range', idempotent: true, idempotencyKey: false },
+  compare_stores: { method: 'GET', path: '/v1/compare/stores', idempotent: true, idempotencyKey: false },
+  compare_store: { method: 'GET', path: '/v1/compare/stores/{store_id}', idempotent: true, idempotencyKey: false },
   create_import: { method: 'POST', path: '/v1/imports', idempotent: true, idempotencyKey: true },
   get_import: { method: 'GET', path: '/v1/imports/{import_id}', idempotent: true, idempotencyKey: false },
   list_pdps: { method: 'GET', path: '/v1/pdps', idempotent: true, idempotencyKey: false },
@@ -33,7 +37,6 @@ export const OPERATIONS: { readonly [K in keyof operations]: Operation } = {
   get_store: { method: 'GET', path: '/v1/stores/{store_id}', idempotent: true, idempotencyKey: false },
   update_store: { method: 'PATCH', path: '/v1/stores/{store_id}', idempotent: true, idempotencyKey: false },
   untrack_store: { method: 'POST', path: '/v1/stores/{store_id}/untrack', idempotent: true, idempotencyKey: false },
-  get_stores_summary: { method: 'GET', path: '/v1/stores/summary', idempotent: true, idempotencyKey: false },
   list_variants: { method: 'GET', path: '/v1/variants', idempotent: true, idempotencyKey: false },
   get_variant: { method: 'GET', path: '/v1/variants/{variant_id}', idempotent: true, idempotencyKey: false },
   list_variant_history: { method: 'GET', path: '/v1/variants/{variant_id}/history', idempotent: true, idempotencyKey: false },

@@ -43,6 +43,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/compare/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare prices
+         * @description Where each Store of a market scope prices against the compared Store, by category, brand or
+         *     price band: on the Variants both price, how many it is cheaper, equal or dearer on and its
+         *     median gap; without `compare_from`, each Store's price index there. The country defaults to
+         *     the compared Store's.
+         */
+        get: operations["compare_prices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compare/range": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare ranges
+         * @description What the other Stores of a market scope offer that the compared Store does not: how many
+         *     Products, each counted once, how many at least two Stores offer, the 10 the most Stores
+         *     offer, and each Store's and each category's or brand's share of them, the groups where it
+         *     lacks the most first. With `only=yours`, what it offers and what it alone does, the groups
+         *     where it offers the most first. The country defaults to the compared Store's.
+         */
+        get: operations["compare_range"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compare/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Stores
+         * @description How each Store of a market scope compares with the compared Store as a whole: its Products,
+         *     those the compared Store lacks and those of the compared Store it lacks, its depth, the
+         *     Variants both price and its median gap, its stock and sales, how often it is cheapest and
+         *     its price index. Without `compare_from`, each Store's own figures. The country defaults to
+         *     the compared Store's.
+         */
+        get: operations["compare_stores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compare/stores/{store_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare one Store
+         * @description One Store against the compared Store, whole and by category, brand or price band: in each
+         *     group, both Stores' figures, the Store's Products the compared one lacks and those of the
+         *     compared one it lacks, and where it prices against it. The groups are those where either
+         *     offers a Product, the most of theirs first. The country defaults to the Store's.
+         */
+        get: operations["compare_store"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/imports": {
         parameters: {
             query?: never;
@@ -487,28 +581,6 @@ export interface paths {
          *     the Store again tracks it again.
          */
         post: operations["untrack_store"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/stores/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Summarize Stores
-         * @description Count each Store's Products and Variants in a market scope, those only it offers, its stock
-         *     and sales, how often it is cheapest, where it prices against the market, and its price
-         *     index; with `compare_from`, each Store's comparison with that one.
-         */
-        get: operations["get_stores_summary"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1344,6 +1416,13 @@ export interface components {
             price: components["schemas"]["PriceAmount"] | null;
         };
         /**
+         * @description What each Change stands for. What a Store offered when first read all through is its
+         *     catalog: additions count, at either grain, from the end of its latest complete read that
+         *     reached what no complete read before it covered, and a Store with none counts none.
+         * @enum {string}
+         */
+        ChangeGrain: "page" | "product";
+        /**
          * @description The Changes one read or check observed on a Listing that share a kind and, for offers, the
          *     market: a page's price cut for several sizes is one group.
          * @example {
@@ -1666,6 +1745,16 @@ export interface components {
              */
             next_cursor: string | null;
             /**
+             * @description Stores of the request, its `store_id`s, its `country`'s or its Run's or Import's, that
+             *     hold Listings but no complete read: no Run has read all of its scope and no Import
+             *     completed. None of their Listings, SKUs or offers counts as added until one has, since a
+             *     read there may find what they sold all along. Empty when `kind` keeps no addition.
+             * @example [
+             *       "example-outlet.com-US"
+             *     ]
+             */
+            stores_without_additions: string[];
+            /**
              * Format: date-time
              * @example 2026-09-28T08:14:03Z
              */
@@ -1692,7 +1781,7 @@ export interface components {
          * @description What a summary counts by besides the kind.
          * @enum {string}
          */
-        ChangesGroupBy: "store" | "category" | "brand" | "day";
+        ChangesGroupBy: "store" | "vertical" | "category" | "brand" | "day";
         ChangesKindCount: {
             /** Format: int64 */
             count: number;
@@ -1732,6 +1821,16 @@ export interface components {
             /** @description With `group_by`, the keys with the most Changes, at most `limit`, the most first. */
             groups: components["schemas"]["ChangesSummaryGroup"][];
             /**
+             * @description Stores of the request, its `store_id`s, its `country`'s or its Run's or Import's, that
+             *     hold Listings but no complete read: no Run has read all of its scope and no Import
+             *     completed. None of their Listings, SKUs or offers counts as added until one has, since a
+             *     read there may find what they sold all along. Empty when `kind` keeps no addition.
+             * @example [
+             *       "example-outlet.com-US"
+             *     ]
+             */
+            stores_without_additions: string[];
+            /**
              * Format: date-time
              * @example 2026-09-28T08:14:03Z
              */
@@ -1756,6 +1855,56 @@ export interface components {
              * @example example-store.com
              */
             label: string | null;
+        };
+        /** @description A market scope's Stores against the compared Store, whole and in each group. */
+        CompareGroups: {
+            /**
+             * @description The Stores returned, whole: every Store offering a Variant in the scope, or the one
+             *     Store and the compared one; the most Variants first.
+             */
+            data: components["schemas"]["MarketStore"][];
+            /**
+             * Format: int64
+             * @description The groups the scope holds, of which `groups` holds at most `limit`.
+             */
+            group_count: number;
+            /**
+             * @description Their figures in each group: the groups first that `limit` keeps, or the price bands
+             *     in their order with `none` last.
+             */
+            groups: components["schemas"]["MarketStoreGroup"][];
+            market: components["schemas"]["MarketKey"] | null;
+        };
+        /**
+         * @description What the other Stores of a market scope offer that the compared Store does not, or what it
+         *     offers that they do not.
+         */
+        CompareRange: {
+            /**
+             * @description Every Store offering a Variant in the scope, the most Variants first. The compared
+             *     Store's own Products and those no other Store offers are its `products` and
+             *     `products_only_here`; another Store's Products the compared one lacks, and the compared
+             *     one's it lacks, are its `compared.gap_products` and `compared.exclusive_products`.
+             */
+            data: components["schemas"]["MarketStore"][];
+            /**
+             * Format: int64
+             * @description The groups the scope holds, of which `groups` holds at most `limit`.
+             */
+            group_count: number;
+            /**
+             * @description Their figures in each group, a group's Products the compared Store lacks, counted once,
+             *     in its `gap_products`: the groups first that `limit` keeps.
+             */
+            groups: components["schemas"]["MarketStoreGroup"][];
+            lacked: components["schemas"]["LackedProducts"] | null;
+            market: components["schemas"]["MarketKey"] | null;
+        };
+        /** @description Every Store of a market scope against the compared Store. */
+        CompareStores: {
+            /** @description Every Store offering a Variant in the scope, the most Variants first. */
+            data: components["schemas"]["MarketStore"][];
+            market: components["schemas"]["MarketKey"] | null;
         };
         /** @description One Store against the compared Store over the Variants both have an available price for. */
         Comparison: {
@@ -1873,7 +2022,8 @@ export interface components {
             created_at: string;
             /**
              * Format: int64
-             * @description Records that could not be read.
+             * @description Records that made no saved PDP: unreadable, of another store or
+             *     country, or discarded while enriched.
              * @example 3
              */
             error_count: number;
@@ -1935,6 +2085,24 @@ export interface components {
          * @enum {string}
          */
         ImportStatus: "pending" | "running" | "materializing" | "completed" | "validation_failed" | "failed";
+        /** @description The Products another Store offers that the compared Store does not. */
+        LackedProducts: {
+            /**
+             * Format: int64
+             * @description Of them, those at least two Stores offer.
+             */
+            at_two_or_more_stores: number;
+            /**
+             * Format: int64
+             * @description Each counted once, however many Stores offer it.
+             */
+            count: number;
+            /**
+             * @description Of them, the 10 the most Stores offer, as `/v1/products` lists them with
+             *     `not_carried_by` and `sort=stores`.
+             */
+            top: components["schemas"]["MarketProduct"][];
+        };
         /**
          * @description An ISO 639-1 language code, in its canonical lower case.
          * @example en
@@ -1961,9 +2129,10 @@ export interface components {
             variants: number;
         };
         /**
-         * @description The choices of each filter, the most Products first. Brands, verticals, categories and
-         *     Stores are each narrowed by every other filter; currencies and conditions list the
-         *     country's; countries list the organization's.
+         * @description The choices of each filter, the most Products first. Brands are narrowed by every other
+         *     filter; verticals and categories by every filter but the vertical and category, so a picker
+         *     keeps offering them; Stores by every filter but the Store filters. Currencies and
+         *     conditions list the country's; countries list the organization's.
          */
         MarketFacets: {
             brands: components["schemas"]["MarketFacetOption"][];
@@ -2043,7 +2212,8 @@ export interface components {
          *         }
          *       ],
          *       "title": "Trail Runner 2",
-         *       "variant_count": 2
+         *       "variant_count": 2,
+         *       "vertical_id": "aa"
          *     }
          */
         MarketProduct: {
@@ -2082,6 +2252,11 @@ export interface components {
              * @description Its Variants in the market.
              */
             variant_count: number;
+            /**
+             * @description The vertical of `category_id`, the taxonomy's top level; empty without a category.
+             * @example aa
+             */
+            vertical_id: string;
         };
         MarketProductPage: {
             /**
@@ -2120,10 +2295,15 @@ export interface components {
          *       "comparable_variants": 314,
          *       "compared": {
          *         "cheaper": 190,
+         *         "covered_variants": 288,
          *         "dearer": 99,
          *         "equal": 25,
+         *         "exclusive_products": 41,
+         *         "gap_products": 22,
          *         "median_gap_percent": "-4.80",
-         *         "shared": 314
+         *         "reference_variants": 352,
+         *         "shared": 314,
+         *         "shared_products": 98
          *       },
          *       "host": "www.example-outlet.com",
          *       "in_stock_variants": 380,
@@ -2134,6 +2314,7 @@ export interface components {
          *       "price_index": "96.30",
          *       "products": 120,
          *       "products_only_here": 35,
+         *       "read_in_part": false,
          *       "stale": false,
          *       "stale_listings": 0,
          *       "store_id": "example-outlet.com-US",
@@ -2199,6 +2380,12 @@ export interface components {
             /** Format: int64 */
             products_only_here: number;
             /**
+             * @description No Run or Import ever read the whole store to its end: it may offer more than its reads
+             *     found. Against another Store, what it lacks is then at most what is counted, and what it
+             *     offers that the other lacks may be more.
+             */
+            read_in_part: boolean;
+            /**
              * @description No read of an active Listing in the last 30 days: its cells may show prices the Store
              *     no longer has, and they still count in every comparison.
              */
@@ -2209,7 +2396,8 @@ export interface components {
             store_id: string;
             /**
              * Format: int64
-             * @description SKUs on its pages that matching has not matched yet, so no row holds them.
+             * @description SKUs on its pages that matching has not matched yet, so no row holds them. No group
+             *     holds them either: in each group, the Store's in the whole scope.
              */
             unmatched_sku_count: number;
             /**
@@ -2220,10 +2408,47 @@ export interface components {
             /** Format: int64 */
             variants_only_here: number;
         };
-        MarketStores: {
-            /** @description Every Store offering a Variant in the scope, the most Variants first. */
-            data: components["schemas"]["MarketStore"][];
-            market: components["schemas"]["MarketKey"] | null;
+        /** @description A group of a market scope and the Stores' figures in it. */
+        MarketStoreGroup: {
+            /**
+             * Format: int64
+             * @description With `compare_from`, its Products the compared Store does not offer, counted once: what
+             *     the other Stores offer there that it lacks. Null without `compare_from`.
+             */
+            gap_products: number | null;
+            /**
+             * @description A category id; a brand's words, lower-cased; or a price band's bounds as
+             *     `{min_price}-{max_price}`, `{min_price}-` for the last band, and `none` for the
+             *     Products a Store has no available price for. Empty for Products with no category or
+             *     no brand.
+             * @example 100-150
+             */
+            key: string;
+            /**
+             * @description The category's name or the brand's most common spelling; empty for a price band.
+             * @example
+             */
+            label: string;
+            /** @example 150 */
+            max_price: string | null;
+            /**
+             * @description A price band's bounds: a Product is in it at a Store whose from-price is at least
+             *     `min_price` and below `max_price`. Null for other groups, and `max_price` for the last
+             *     band.
+             * @example 100
+             */
+            min_price: string | null;
+            /**
+             * Format: int64
+             * @description Its Products in the market; for a price band, those any Store's from-price puts in it.
+             */
+            products: number;
+            /**
+             * @description Each Store's figures in the group, the most Variants first. A Store offering none of
+             *     the group's Products is left out, unless the `compare_from` Store has Products in it:
+             *     then its figures there are zero but for those, all exclusive against it.
+             */
+            stores: components["schemas"]["MarketStore"][];
         };
         /**
          * @description A Variant's market: a cell per Store with a current offer of it.
@@ -2286,7 +2511,8 @@ export interface components {
          *         }
          *       ],
          *       "title": "Trail Runner 2",
-         *       "variant_id": "233680273479376902"
+         *       "variant_id": "233680273479376902",
+         *       "vertical_id": "aa"
          *     }
          */
         MarketVariant: {
@@ -2330,6 +2556,11 @@ export interface components {
             title: string;
             /** @example 233680273479376902 */
             variant_id: string;
+            /**
+             * @description The vertical of `category_id`, the taxonomy's top level; empty without a category.
+             * @example aa
+             */
+            vertical_id: string;
         };
         MarketVariantPage: {
             /**
@@ -2489,7 +2720,7 @@ export interface components {
                 [key: string]: string[];
             };
             /**
-             * @description The canonical brand, as in Explore.
+             * @description The canonical brand, the same across stores.
              * @example Northwind
              */
             brand: string;
@@ -2985,6 +3216,16 @@ export interface components {
          * @enum {string}
          */
         ProductSort: "stores" | "title" | "price_asc" | "price_desc" | "gap_asc" | "gap_desc";
+        /**
+         * @description What a Range splits its figures by.
+         * @enum {string}
+         */
+        RangeGroupBy: "vertical" | "category" | "brand";
+        /**
+         * @description The side of the compared Store's range a Range reads.
+         * @enum {string}
+         */
+        RangeSide: "theirs" | "yours";
         ReviewEvidence: {
             /** @description The newest 100 ratings, one per Listing, each counted once even when shared by SKUs. */
             data: components["schemas"]["ReviewSignal"][];
@@ -3363,8 +3604,6 @@ export interface components {
             id: string;
             language: components["schemas"]["LanguageCode"] | null;
             own: components["schemas"]["OwnStore"] | null;
-            /** @example shopify */
-            platform: string | null;
             /**
              * Format: int64
              * @example 4
@@ -3382,17 +3621,47 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * @description A Store against the compared Store. Its Products and Variants are compared as ranges: a
+         *     Product is offered when any of its Variants is.
+         */
         StoreComparison: {
             /** Format: int64 */
             cheaper: number;
             /** Format: int64 */
+            covered_variants: number;
+            /** Format: int64 */
             dearer: number;
             /** Format: int64 */
             equal: number;
+            /**
+             * Format: int64
+             * @description The compared Store's Products it does not offer. For a Store `read_in_part`, this
+             *     counts what its reads did not reach too.
+             */
+            exclusive_products: number;
+            /**
+             * Format: int64
+             * @description Its Products the compared Store does not offer: what the compared Store lacks.
+             */
+            gap_products: number;
             /** @example -4.80 */
             median_gap_percent: string | null;
+            /**
+             * Format: int64
+             * @description The compared Store's Variants of the shared Products that come in more than one
+             *     Variant, whatever they vary by, and of those, the ones this Store offers too: how much
+             *     of the compared Store's range of each such Product it lists, its depth. A Product of one
+             *     Variant counts in neither.
+             */
+            reference_variants: number;
             /** Format: int64 */
             shared: number;
+            /**
+             * Format: int64
+             * @description Its Products the compared Store offers too.
+             */
+            shared_products: number;
         };
         /** @description What reads the Store's pages for its Runs. */
         StoreCrawler: {
@@ -3448,6 +3717,11 @@ export interface components {
              */
             type: string;
         };
+        /**
+         * @description What a Store summary splits each Store's figures by.
+         * @enum {string}
+         */
+        StoreGroupBy: "vertical" | "category" | "brand" | "price";
         StorePage: {
             data: components["schemas"]["Store"][];
             /**
@@ -3458,7 +3732,7 @@ export interface components {
         };
         /**
          * @description A Store's collection: its current Listings, offers and freshness. How it prices against
-         *     the other Stores is in `/v1/stores/summary`.
+         *     the other Stores is in `/v1/compare/stores`.
          */
         StoreState: {
             /** Format: int64 */
@@ -3887,6 +4161,7 @@ export type CadenceUnit = components['schemas']['CadenceUnit'];
 export type CategoryFilter = components['schemas']['CategoryFilter'];
 export type CellEvidence = components['schemas']['CellEvidence'];
 export type ChangeCurrent = components['schemas']['ChangeCurrent'];
+export type ChangeGrain = components['schemas']['ChangeGrain'];
 export type ChangeGroup = components['schemas']['ChangeGroup'];
 export type ChangeGroupMember = components['schemas']['ChangeGroupMember'];
 export type ChangeGroupPage = components['schemas']['ChangeGroupPage'];
@@ -3897,6 +4172,9 @@ export type ChangeSource = components['schemas']['ChangeSource'];
 export type ChangesSort = components['schemas']['ChangesSort'];
 export type ChangesSummary = components['schemas']['ChangesSummary'];
 export type ChangesSummaryGroup = components['schemas']['ChangesSummaryGroup'];
+export type CompareGroups = components['schemas']['CompareGroups'];
+export type CompareRange = components['schemas']['CompareRange'];
+export type CompareStores = components['schemas']['CompareStores'];
 export type Comparison = components['schemas']['Comparison'];
 export type CountryCode = components['schemas']['CountryCode'];
 export type CrawlerStatus = components['schemas']['CrawlerStatus'];
@@ -3913,6 +4191,7 @@ export type HistoryOffer = components['schemas']['HistoryOffer'];
 export type Import = components['schemas']['Import'];
 export type ImportEvent = components['schemas']['ImportEvent'];
 export type ImportStatus = components['schemas']['ImportStatus'];
+export type LackedProducts = components['schemas']['LackedProducts'];
 export type LanguageCode = components['schemas']['LanguageCode'];
 export type MarketFacetOption = components['schemas']['MarketFacetOption'];
 export type MarketFacets = components['schemas']['MarketFacets'];
@@ -3921,7 +4200,7 @@ export type MarketProduct = components['schemas']['MarketProduct'];
 export type MarketProductPage = components['schemas']['MarketProductPage'];
 export type MarketSort = components['schemas']['MarketSort'];
 export type MarketStore = components['schemas']['MarketStore'];
-export type MarketStores = components['schemas']['MarketStores'];
+export type MarketStoreGroup = components['schemas']['MarketStoreGroup'];
 export type MarketVariant = components['schemas']['MarketVariant'];
 export type MarketVariantPage = components['schemas']['MarketVariantPage'];
 export type ObservedSort = components['schemas']['ObservedSort'];
@@ -3953,6 +4232,8 @@ export type PdpStoreTaxonomy = components['schemas']['PdpStoreTaxonomy'];
 export type PriceAmount = components['schemas']['PriceAmount'];
 export type ProductCell = components['schemas']['ProductCell'];
 export type ProductSort = components['schemas']['ProductSort'];
+export type RangeGroupBy = components['schemas']['RangeGroupBy'];
+export type RangeSide = components['schemas']['RangeSide'];
 export type ReviewEvidence = components['schemas']['ReviewEvidence'];
 export type ReviewSignal = components['schemas']['ReviewSignal'];
 export type Run = components['schemas']['Run'];
@@ -3974,6 +4255,7 @@ export type StoreComparison = components['schemas']['StoreComparison'];
 export type StoreCrawler = components['schemas']['StoreCrawler'];
 export type StoreCreateParams = components['schemas']['StoreCreateParams'];
 export type StoreEvent = components['schemas']['StoreEvent'];
+export type StoreGroupBy = components['schemas']['StoreGroupBy'];
 export type StorePage = components['schemas']['StorePage'];
 export type StoreState = components['schemas']['StoreState'];
 export type StoreUpdateParams = components['schemas']['StoreUpdateParams'];
@@ -4001,7 +4283,8 @@ export interface operations {
                 brand?: string;
                 /**
                  * @description The category Extralt read on the Changes' Listing or one above it, by its id, such as
-                 *     `aa-1`: a category takes every category under it.
+                 *     `aa-1`: a category takes every category under it. With `vertical_id`, a category of
+                 *     that vertical.
                  */
                 category_id?: string;
                 /** @description Matches offer Changes only, which have a market. */
@@ -4019,6 +4302,7 @@ export interface operations {
                  *     `import_id` is given; then it defaults to the Run's or Import's first observation.
                  */
                 from?: string;
+                grain?: components["schemas"]["ChangeGrain"];
                 /** @description Only the Changes this Import's records observed, every kind of them. */
                 import_id?: string;
                 /**
@@ -4033,6 +4317,13 @@ export interface operations {
                 /** @description Groups per page. */
                 limit?: number;
                 listing_id?: string;
+                /**
+                 * @description Only the Changes of Listings whose Products none of these Stores has a current offer
+                 *     of, as matching assigns their SKUs now, so not those of a Listing matching has assigned
+                 *     no Product yet: comma-separated Store ids. With `grain=product`, the Products a Store
+                 *     added that these do not carry.
+                 */
+                not_carried_by?: string;
                 /** @description The Changes of the SKUs matching assigns to this Product now, and of their Listings. */
                 product_id?: string;
                 /**
@@ -4053,6 +4344,11 @@ export interface operations {
                 to?: string;
                 /** @description The Changes of the SKUs matching assigns to this Variant now, and of their Listings. */
                 variant_id?: string;
+                /**
+                 * @description The vertical Extralt read on the Changes' Listing, the taxonomy's top level, by its id,
+                 *     such as `aa`.
+                 */
+                vertical_id?: string;
             };
             header?: never;
             path?: never;
@@ -4172,7 +4468,8 @@ export interface operations {
                 brand?: string;
                 /**
                  * @description The category Extralt read on the Changes' Listing or one above it, by its id, such as
-                 *     `aa-1`: a category takes every category under it.
+                 *     `aa-1`: a category takes every category under it. With `vertical_id`, a category of
+                 *     that vertical.
                  */
                 category_id?: string;
                 condition?: components["schemas"]["OfferCondition"];
@@ -4183,6 +4480,7 @@ export interface operations {
                  *     `import_id` is given; then it defaults to the Run's or Import's first observation.
                  */
                 from?: string;
+                grain?: components["schemas"]["ChangeGrain"];
                 /** @description Counts by kind and this as well; by kind alone when left out. */
                 group_by?: components["schemas"]["ChangesGroupBy"];
                 /** @description Only the Changes this Import's records observed. */
@@ -4192,6 +4490,7 @@ export interface operations {
                 /** @description With `group_by`, the keys with the most Changes it counts, each by kind. */
                 limit?: number;
                 listing_id?: string;
+                not_carried_by?: string;
                 product_id?: string;
                 /**
                  * @description Only the Changes this Run's reads and checks observed. Pass at most one of `run_id` and
@@ -4206,6 +4505,11 @@ export interface operations {
                  */
                 to?: string;
                 variant_id?: string;
+                /**
+                 * @description The vertical Extralt read on the Changes' Listing, the taxonomy's top level, by its id,
+                 *     such as `aa`.
+                 */
+                vertical_id?: string;
             };
             header?: never;
             path?: never;
@@ -4260,6 +4564,809 @@ export interface operations {
                 };
             };
             /** @description scope_too_large: the range exceeds a query budget; shorten it or narrow the Stores, kinds or category */
+            422: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The organization rate limit was exceeded */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying, when the server can calculate the delay */
+                    "Retry-After"?: number;
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An unexpected server error occurred */
+            500: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A required upstream service is unavailable */
+            503: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request exceeded the server time limit */
+            504: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    compare_prices: {
+        parameters: {
+            query?: {
+                /** @description The Stores `below_by` looks at; every other Store when left out. */
+                below_at?: string;
+                /**
+                 * @description With `compare_from`, keeps the rows where another Store's price is below the compared
+                 *     Store's by at least this percentage, such as `5` or `2.5`.
+                 */
+                below_by?: string;
+                /** @description The Product's brand, in any case and spacing. */
+                brand?: string;
+                /**
+                 * @description Stores with a current offer of the row: comma-separated Store ids, as every list here,
+                 *     each of which must pass.
+                 */
+                carried_by?: string;
+                /**
+                 * @description The Product's category or one above it, by its id, such as `aa-1`: a category takes
+                 *     every category under it. With `vertical_id`, a category of that vertical.
+                 */
+                category_id?: string;
+                /**
+                 * @description Stores that another Store has an available price beside and that none is cheaper than,
+                 *     ties included; for a Product, on every Variant comparable there.
+                 */
+                cheapest_at?: string;
+                /** @description The Store the others are compared with: adds each one's comparison with it. */
+                compare_from?: string;
+                /**
+                 * @description Defaults to `new`, or for a `product_id` offered new in no market, to the condition of
+                 *     its market that the most Stores price it in.
+                 */
+                condition?: components["schemas"]["OfferCondition"];
+                /**
+                 * @description The country; defaults to that of `store_id` on `/v1/compare/stores/{store_id}`, else of
+                 *     `compare_from`, else of `product_id`, else to the organization's market with the most
+                 *     Products at two Stores or more, then the most Products.
+                 */
+                country?: components["schemas"]["CountryCode"];
+                /**
+                 * @description Defaults to the currency of the country and condition's market that the most Stores
+                 *     price `product_id` in, then the most offer it in; else to that of their market with the
+                 *     most Products at two Stores or more, then the most Products.
+                 */
+                currency?: components["schemas"]["CurrencyCode"];
+                /**
+                 * @description What the figures are split by: `vertical`, `category`, `brand` or `price`. By default
+                 *     `vertical`, or `category` with `vertical_id` or `category_id`.
+                 */
+                group_by?: components["schemas"]["StoreGroupBy"];
+                /** @description Stores with an available offer; for a Product, of any of its Variants. */
+                in_stock_at?: string;
+                /**
+                 * @description The groups returned, at most: those with the most Products of the Stores returned and
+                 *     the compared Store's.
+                 */
+                limit?: number;
+                /** @description Rows whose price is below this amount. */
+                max_price?: string;
+                /** @description Rows offered by at most this many Stores: `1` keeps what one Store alone offers. */
+                max_stores?: number;
+                /** @description Rows whose price is at least this amount, such as `50` or `49.99`. */
+                min_price?: string;
+                /** @description Rows offered by at least this many Stores. */
+                min_stores?: number;
+                /** @description Stores without one: with `carried_by`, what one Store carries and another does not. */
+                not_carried_by?: string;
+                /** @description Stores that another Store is cheaper than; for a Product, on any Variant. */
+                not_cheapest_at?: string;
+                /** @description Stores whose price shows a compare-at price above it; for a Product, on any Variant. */
+                on_sale_at?: string;
+                /** @description Stores whose every offer is out of stock; for a Product, of every Variant they offer. */
+                out_of_stock_at?: string;
+                /**
+                 * @description The Store whose price `min_price` and `max_price` read: for a Product its from-price
+                 *     there, its lowest available price of any Variant; for a Variant its price there. Without
+                 *     it they read the lowest available price in the market. A row with no available price
+                 *     there is left out.
+                 */
+                price_at?: string;
+                /**
+                 * @description With `group_by=price`, the price bands' lower bounds, comma-separated and ascending,
+                 *     such as `25,50,100,200`: the first band starts at 0 and the last has no upper bound.
+                 *     Defaults to steps of 1, 1.5, 2, 3, 5 and 7.5 times a power of ten.
+                 */
+                price_bands?: string;
+                product_id?: string;
+                /** @description Words the Product's title, brand, category path or style codes hold, each whole. */
+                q?: string;
+                /**
+                 * @description The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every
+                 *     category under it, and a vertical of one category itself.
+                 */
+                vertical_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every Store's figures, whole and in each group */
+            200: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareGroups"];
+                };
+            };
+            /** @description Invalid scope, filter, grouping, price bands or limit, or `compare_from` not one of the organization's Stores in the country */
+            400: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentication is required */
+            401: {
+                headers: {
+                    /** @description The Bearer authentication challenge */
+                    "WWW-Authenticate"?: string;
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The credential or organization lacks access to this operation */
+            403: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description scope_too_large: the scope exceeds a query budget; narrow the category, brand, search or Stores */
+            422: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The organization rate limit was exceeded */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying, when the server can calculate the delay */
+                    "Retry-After"?: number;
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An unexpected server error occurred */
+            500: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A required upstream service is unavailable */
+            503: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request exceeded the server time limit */
+            504: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    compare_range: {
+        parameters: {
+            query: {
+                /** @description The Product's brand, in any case and spacing. */
+                brand?: string;
+                /**
+                 * @description Stores with a current offer of the row: comma-separated Store ids, as every list here,
+                 *     each of which must pass.
+                 */
+                carried_by?: string;
+                /**
+                 * @description The Product's category or one above it, by its id, such as `aa-1`: a category takes
+                 *     every category under it. With `vertical_id`, a category of that vertical.
+                 */
+                category_id?: string;
+                /**
+                 * @description Stores that another Store has an available price beside and that none is cheaper than,
+                 *     ties included; for a Product, on every Variant comparable there.
+                 */
+                cheapest_at?: string;
+                /** @description The Store the others are compared with. */
+                compare_from: string;
+                /**
+                 * @description Defaults to `new`, or for a `product_id` offered new in no market, to the condition of
+                 *     its market that the most Stores price it in.
+                 */
+                condition?: components["schemas"]["OfferCondition"];
+                /** @description The country; defaults to that of `compare_from`. */
+                country?: components["schemas"]["CountryCode"];
+                /**
+                 * @description Defaults to the currency of the country and condition's market that the most Stores
+                 *     price `product_id` in, then the most offer it in; else to that of their market with the
+                 *     most Products at two Stores or more, then the most Products.
+                 */
+                currency?: components["schemas"]["CurrencyCode"];
+                /**
+                 * @description What the figures are split by: `vertical`, `category` or `brand`. By default
+                 *     `vertical`, or `category` with `vertical_id` or `category_id`.
+                 */
+                group_by?: components["schemas"]["RangeGroupBy"];
+                /** @description Stores with an available offer; for a Product, of any of its Variants. */
+                in_stock_at?: string;
+                /**
+                 * @description The groups returned, at most: with `only=theirs`, those with the most Products
+                 *     `compare_from` lacks; with `only=yours`, the most of its own.
+                 */
+                limit?: number;
+                /** @description Rows whose price is below this amount. */
+                max_price?: string;
+                /** @description Rows offered by at most this many Stores: `1` keeps what one Store alone offers. */
+                max_stores?: number;
+                /** @description Rows whose price is at least this amount, such as `50` or `49.99`. */
+                min_price?: string;
+                /** @description Rows offered by at least this many Stores. */
+                min_stores?: number;
+                /** @description Stores without one: with `carried_by`, what one Store carries and another does not. */
+                not_carried_by?: string;
+                /** @description Stores that another Store is cheaper than; for a Product, on any Variant. */
+                not_cheapest_at?: string;
+                /** @description Stores whose price shows a compare-at price above it; for a Product, on any Variant. */
+                on_sale_at?: string;
+                /**
+                 * @description `theirs` (the default): what the other Stores offer that `compare_from` does not.
+                 *     `yours`: what `compare_from` offers, and what it alone does.
+                 */
+                only?: components["schemas"]["RangeSide"];
+                /** @description Stores whose every offer is out of stock; for a Product, of every Variant they offer. */
+                out_of_stock_at?: string;
+                /**
+                 * @description The Store whose price `min_price` and `max_price` read: for a Product its from-price
+                 *     there, its lowest available price of any Variant; for a Variant its price there. Without
+                 *     it they read the lowest available price in the market. A row with no available price
+                 *     there is left out.
+                 */
+                price_at?: string;
+                product_id?: string;
+                /** @description Words the Product's title, brand, category path or style codes hold, each whole. */
+                q?: string;
+                /**
+                 * @description The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every
+                 *     category under it, and a vertical of one category itself.
+                 */
+                vertical_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the compared Store lacks, or holds, whole and by group */
+            200: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareRange"];
+                };
+            };
+            /** @description Invalid scope, filter or limit, or `compare_from` not one of the organization's Stores in the country */
+            400: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentication is required */
+            401: {
+                headers: {
+                    /** @description The Bearer authentication challenge */
+                    "WWW-Authenticate"?: string;
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The credential or organization lacks access to this operation */
+            403: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description scope_too_large: the scope exceeds a query budget; narrow the category, brand, search or Stores */
+            422: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The organization rate limit was exceeded */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying, when the server can calculate the delay */
+                    "Retry-After"?: number;
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An unexpected server error occurred */
+            500: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A required upstream service is unavailable */
+            503: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request exceeded the server time limit */
+            504: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    compare_stores: {
+        parameters: {
+            query?: {
+                /** @description The Stores `below_by` looks at; every other Store when left out. */
+                below_at?: string;
+                /**
+                 * @description With `compare_from`, keeps the rows where another Store's price is below the compared
+                 *     Store's by at least this percentage, such as `5` or `2.5`.
+                 */
+                below_by?: string;
+                /** @description The Product's brand, in any case and spacing. */
+                brand?: string;
+                /**
+                 * @description Stores with a current offer of the row: comma-separated Store ids, as every list here,
+                 *     each of which must pass.
+                 */
+                carried_by?: string;
+                /**
+                 * @description The Product's category or one above it, by its id, such as `aa-1`: a category takes
+                 *     every category under it. With `vertical_id`, a category of that vertical.
+                 */
+                category_id?: string;
+                /**
+                 * @description Stores that another Store has an available price beside and that none is cheaper than,
+                 *     ties included; for a Product, on every Variant comparable there.
+                 */
+                cheapest_at?: string;
+                /** @description The Store the others are compared with: adds each one's comparison with it. */
+                compare_from?: string;
+                /**
+                 * @description Defaults to `new`, or for a `product_id` offered new in no market, to the condition of
+                 *     its market that the most Stores price it in.
+                 */
+                condition?: components["schemas"]["OfferCondition"];
+                /**
+                 * @description The country; defaults to that of `compare_from`, else of `product_id`, else to the
+                 *     organization's market with the most Products at two Stores or more, then the most
+                 *     Products.
+                 */
+                country?: components["schemas"]["CountryCode"];
+                /**
+                 * @description Defaults to the currency of the country and condition's market that the most Stores
+                 *     price `product_id` in, then the most offer it in; else to that of their market with the
+                 *     most Products at two Stores or more, then the most Products.
+                 */
+                currency?: components["schemas"]["CurrencyCode"];
+                /** @description Stores with an available offer; for a Product, of any of its Variants. */
+                in_stock_at?: string;
+                /** @description Rows whose price is below this amount. */
+                max_price?: string;
+                /** @description Rows offered by at most this many Stores: `1` keeps what one Store alone offers. */
+                max_stores?: number;
+                /** @description Rows whose price is at least this amount, such as `50` or `49.99`. */
+                min_price?: string;
+                /** @description Rows offered by at least this many Stores. */
+                min_stores?: number;
+                /** @description Stores without one: with `carried_by`, what one Store carries and another does not. */
+                not_carried_by?: string;
+                /** @description Stores that another Store is cheaper than; for a Product, on any Variant. */
+                not_cheapest_at?: string;
+                /** @description Stores whose price shows a compare-at price above it; for a Product, on any Variant. */
+                on_sale_at?: string;
+                /** @description Stores whose every offer is out of stock; for a Product, of every Variant they offer. */
+                out_of_stock_at?: string;
+                /**
+                 * @description The Store whose price `min_price` and `max_price` read: for a Product its from-price
+                 *     there, its lowest available price of any Variant; for a Variant its price there. Without
+                 *     it they read the lowest available price in the market. A row with no available price
+                 *     there is left out.
+                 */
+                price_at?: string;
+                product_id?: string;
+                /** @description Words the Product's title, brand, category path or style codes hold, each whole. */
+                q?: string;
+                /**
+                 * @description The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every
+                 *     category under it, and a vertical of one category itself.
+                 */
+                vertical_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every Store offering a Variant in the scope, the most Variants first */
+            200: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareStores"];
+                };
+            };
+            /** @description Invalid scope or filter, or `compare_from` not one of the organization's Stores in the country */
+            400: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentication is required */
+            401: {
+                headers: {
+                    /** @description The Bearer authentication challenge */
+                    "WWW-Authenticate"?: string;
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The credential or organization lacks access to this operation */
+            403: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description scope_too_large: the scope exceeds a query budget; narrow the category, brand, search or Stores */
+            422: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The organization rate limit was exceeded */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying, when the server can calculate the delay */
+                    "Retry-After"?: number;
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An unexpected server error occurred */
+            500: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A required upstream service is unavailable */
+            503: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request exceeded the server time limit */
+            504: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    compare_store: {
+        parameters: {
+            query?: {
+                /** @description The Stores `below_by` looks at; every other Store when left out. */
+                below_at?: string;
+                /**
+                 * @description With `compare_from`, keeps the rows where another Store's price is below the compared
+                 *     Store's by at least this percentage, such as `5` or `2.5`.
+                 */
+                below_by?: string;
+                /** @description The Product's brand, in any case and spacing. */
+                brand?: string;
+                /**
+                 * @description Stores with a current offer of the row: comma-separated Store ids, as every list here,
+                 *     each of which must pass.
+                 */
+                carried_by?: string;
+                /**
+                 * @description The Product's category or one above it, by its id, such as `aa-1`: a category takes
+                 *     every category under it. With `vertical_id`, a category of that vertical.
+                 */
+                category_id?: string;
+                /**
+                 * @description Stores that another Store has an available price beside and that none is cheaper than,
+                 *     ties included; for a Product, on every Variant comparable there.
+                 */
+                cheapest_at?: string;
+                /** @description The Store the others are compared with: adds each one's comparison with it. */
+                compare_from?: string;
+                /**
+                 * @description Defaults to `new`, or for a `product_id` offered new in no market, to the condition of
+                 *     its market that the most Stores price it in.
+                 */
+                condition?: components["schemas"]["OfferCondition"];
+                /**
+                 * @description The country; defaults to that of `store_id` on `/v1/compare/stores/{store_id}`, else of
+                 *     `compare_from`, else of `product_id`, else to the organization's market with the most
+                 *     Products at two Stores or more, then the most Products.
+                 */
+                country?: components["schemas"]["CountryCode"];
+                /**
+                 * @description Defaults to the currency of the country and condition's market that the most Stores
+                 *     price `product_id` in, then the most offer it in; else to that of their market with the
+                 *     most Products at two Stores or more, then the most Products.
+                 */
+                currency?: components["schemas"]["CurrencyCode"];
+                /**
+                 * @description What the figures are split by: `vertical`, `category`, `brand` or `price`. By default
+                 *     `vertical`, or `category` with `vertical_id` or `category_id`.
+                 */
+                group_by?: components["schemas"]["StoreGroupBy"];
+                /** @description Stores with an available offer; for a Product, of any of its Variants. */
+                in_stock_at?: string;
+                /**
+                 * @description The groups returned, at most: those with the most Products of the Stores returned and
+                 *     the compared Store's.
+                 */
+                limit?: number;
+                /** @description Rows whose price is below this amount. */
+                max_price?: string;
+                /** @description Rows offered by at most this many Stores: `1` keeps what one Store alone offers. */
+                max_stores?: number;
+                /** @description Rows whose price is at least this amount, such as `50` or `49.99`. */
+                min_price?: string;
+                /** @description Rows offered by at least this many Stores. */
+                min_stores?: number;
+                /** @description Stores without one: with `carried_by`, what one Store carries and another does not. */
+                not_carried_by?: string;
+                /** @description Stores that another Store is cheaper than; for a Product, on any Variant. */
+                not_cheapest_at?: string;
+                /** @description Stores whose price shows a compare-at price above it; for a Product, on any Variant. */
+                on_sale_at?: string;
+                /** @description Stores whose every offer is out of stock; for a Product, of every Variant they offer. */
+                out_of_stock_at?: string;
+                /**
+                 * @description The Store whose price `min_price` and `max_price` read: for a Product its from-price
+                 *     there, its lowest available price of any Variant; for a Variant its price there. Without
+                 *     it they read the lowest available price in the market. A row with no available price
+                 *     there is left out.
+                 */
+                price_at?: string;
+                /**
+                 * @description With `group_by=price`, the price bands' lower bounds, comma-separated and ascending,
+                 *     such as `25,50,100,200`: the first band starts at 0 and the last has no upper bound.
+                 *     Defaults to steps of 1, 1.5, 2, 3, 5 and 7.5 times a power of ten.
+                 */
+                price_bands?: string;
+                product_id?: string;
+                /** @description Words the Product's title, brand, category path or style codes hold, each whole. */
+                q?: string;
+                /**
+                 * @description The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every
+                 *     category under it, and a vertical of one category itself.
+                 */
+                vertical_id?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The Store compared */
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Store's and the compared Store's figures, whole and in each group */
+            200: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareGroups"];
+                };
+            };
+            /** @description Invalid scope, filter, grouping, price bands or limit, or a Store that is not one of the organization's in the country */
+            400: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentication is required */
+            401: {
+                headers: {
+                    /** @description The Bearer authentication challenge */
+                    "WWW-Authenticate"?: string;
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The credential or organization lacks access to this operation */
+            403: {
+                headers: {
+                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
+                    "x-request-id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description scope_too_large: the scope exceeds a query budget; narrow the category, brand, search or Stores */
             422: {
                 headers: {
                     /** @description Request identifier, also returned as error.request_id; include it when contacting support */
@@ -5318,7 +6425,7 @@ export interface operations {
                 carried_by?: string;
                 /**
                  * @description The Product's category or one above it, by its id, such as `aa-1`: a category takes
-                 *     every category under it.
+                 *     every category under it. With `vertical_id`, a category of that vertical.
                  */
                 category_id?: string;
                 /**
@@ -5353,8 +6460,12 @@ export interface operations {
                 /** @description Stores with an available offer of any of its Variants. */
                 in_stock_at?: string;
                 limit?: number;
+                /** @description Rows whose price is below this amount. */
+                max_price?: string;
                 /** @description Rows offered by at most this many Stores: `1` keeps what one Store alone offers. */
                 max_stores?: number;
+                /** @description Rows whose price is at least this amount, such as `50` or `49.99`. */
+                min_price?: string;
                 /** @description Rows offered by at least this many Stores. */
                 min_stores?: number;
                 /** @description Stores without one: with `carried_by`, what one Store carries and another does not. */
@@ -5365,6 +6476,13 @@ export interface operations {
                 on_sale_at?: string;
                 /** @description Stores out of stock of every Variant they offer. */
                 out_of_stock_at?: string;
+                /**
+                 * @description The Store whose price `min_price` and `max_price` read: for a Product its from-price
+                 *     there, its lowest available price of any Variant; for a Variant its price there. Without
+                 *     it they read the lowest available price in the market. A row with no available price
+                 *     there is left out.
+                 */
+                price_at?: string;
                 product_id?: string;
                 /** @description Words the Product's title, brand, category path or style codes hold, each whole. */
                 q?: string;
@@ -5374,6 +6492,11 @@ export interface operations {
                  *     a row's figures always count every Store.
                  */
                 stores?: string;
+                /**
+                 * @description The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every
+                 *     category under it, and a vertical of one category itself.
+                 */
+                vertical_id?: string;
             };
             header?: never;
             path?: never;
@@ -5492,15 +6615,16 @@ export interface operations {
                 /** @description The Product's brand, in any case and spacing. */
                 brand?: string;
                 /**
-                 * @description Narrows every facet but `stores` to the Products these Stores all offer:
-                 *     comma-separated Store ids.
+                 * @description The Store filters of `/v1/products`, which narrow every facet but `stores` to the
+                 *     Products they keep: comma-separated Store ids, each of which must pass.
                  */
                 carried_by?: string;
                 /**
                  * @description The Product's category or one above it, by its id, such as `aa-1`: a category takes
-                 *     every category under it.
+                 *     every category under it. With `vertical_id`, a category of that vertical.
                  */
                 category_id?: string;
+                cheapest_at?: string;
                 /**
                  * @description Defaults to `new`, or for a `product_id` offered new in no market, to the condition of
                  *     its market that the most Stores price it in.
@@ -5517,11 +6641,26 @@ export interface operations {
                  *     most Products at two Stores or more, then the most Products.
                  */
                 currency?: components["schemas"]["CurrencyCode"];
+                in_stock_at?: string;
                 /** @description Options per facet. */
                 limit?: number;
+                max_price?: string;
+                max_stores?: number;
+                min_price?: string;
+                min_stores?: number;
+                not_carried_by?: string;
+                not_cheapest_at?: string;
+                on_sale_at?: string;
+                out_of_stock_at?: string;
+                price_at?: string;
                 product_id?: string;
                 /** @description Words the Product's title, brand, category path or style codes hold, each whole. */
                 q?: string;
+                /**
+                 * @description The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every
+                 *     category under it, and a vertical of one category itself.
+                 */
+                vertical_id?: string;
             };
             header?: never;
             path?: never;
@@ -8156,180 +9295,6 @@ export interface operations {
             };
         };
     };
-    get_stores_summary: {
-        parameters: {
-            query?: {
-                /** @description The Stores `below_by` looks at; every other Store when left out. */
-                below_at?: string;
-                /**
-                 * @description With `compare_from`, keeps the rows where another Store's price is below the compared
-                 *     Store's by at least this percentage, such as `5` or `2.5`.
-                 */
-                below_by?: string;
-                /** @description The Product's brand, in any case and spacing. */
-                brand?: string;
-                /**
-                 * @description Stores with a current offer of the row: comma-separated Store ids, as every list here,
-                 *     each of which must pass.
-                 */
-                carried_by?: string;
-                /**
-                 * @description The Product's category or one above it, by its id, such as `aa-1`: a category takes
-                 *     every category under it.
-                 */
-                category_id?: string;
-                /**
-                 * @description Stores that another Store has an available price beside and that none is cheaper than,
-                 *     ties included; for a Product, on every Variant comparable there.
-                 */
-                cheapest_at?: string;
-                /** @description Adds each other Store's comparison with this one. */
-                compare_from?: string;
-                /**
-                 * @description Defaults to `new`, or for a `product_id` offered new in no market, to the condition of
-                 *     its market that the most Stores price it in.
-                 */
-                condition?: components["schemas"]["OfferCondition"];
-                /**
-                 * @description The country; defaults to that of `product_id`, else to the organization's market with the
-                 *     most Products at two Stores or more, then the most Products.
-                 */
-                country?: components["schemas"]["CountryCode"];
-                /**
-                 * @description Defaults to the currency of the country and condition's market that the most Stores
-                 *     price `product_id` in, then the most offer it in; else to that of their market with the
-                 *     most Products at two Stores or more, then the most Products.
-                 */
-                currency?: components["schemas"]["CurrencyCode"];
-                /** @description Stores with an available offer; for a Product, of any of its Variants. */
-                in_stock_at?: string;
-                /** @description Rows offered by at most this many Stores: `1` keeps what one Store alone offers. */
-                max_stores?: number;
-                /** @description Rows offered by at least this many Stores. */
-                min_stores?: number;
-                /** @description Stores without one: with `carried_by`, what one Store carries and another does not. */
-                not_carried_by?: string;
-                /** @description Stores that another Store is cheaper than; for a Product, on any Variant. */
-                not_cheapest_at?: string;
-                /** @description Stores whose price shows a compare-at price above it; for a Product, on any Variant. */
-                on_sale_at?: string;
-                /** @description Stores whose every offer is out of stock; for a Product, of every Variant they offer. */
-                out_of_stock_at?: string;
-                product_id?: string;
-                /** @description Words the Product's title, brand, category path or style codes hold, each whole. */
-                q?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Every Store offering a Variant in the scope, the most Variants first */
-            200: {
-                headers: {
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarketStores"];
-                };
-            };
-            /** @description Invalid scope, or `compare_from` not one of the organization's Stores in the country */
-            400: {
-                headers: {
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Authentication is required */
-            401: {
-                headers: {
-                    /** @description The Bearer authentication challenge */
-                    "WWW-Authenticate"?: string;
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The credential or organization lacks access to this operation */
-            403: {
-                headers: {
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description scope_too_large: the scope exceeds a query budget; narrow the category, brand, search or Stores */
-            422: {
-                headers: {
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The organization rate limit was exceeded */
-            429: {
-                headers: {
-                    /** @description Seconds to wait before retrying, when the server can calculate the delay */
-                    "Retry-After"?: number;
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description An unexpected server error occurred */
-            500: {
-                headers: {
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description A required upstream service is unavailable */
-            503: {
-                headers: {
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request exceeded the server time limit */
-            504: {
-                headers: {
-                    /** @description Request identifier, also returned as error.request_id; include it when contacting support */
-                    "x-request-id"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
     list_variants: {
         parameters: {
             query?: {
@@ -8349,7 +9314,7 @@ export interface operations {
                 carried_by?: string;
                 /**
                  * @description The Product's category or one above it, by its id, such as `aa-1`: a category takes
-                 *     every category under it.
+                 *     every category under it. With `vertical_id`, a category of that vertical.
                  */
                 category_id?: string;
                 /**
@@ -8385,8 +9350,12 @@ export interface operations {
                 /** @description Stores with an available offer. */
                 in_stock_at?: string;
                 limit?: number;
+                /** @description Rows whose price is below this amount. */
+                max_price?: string;
                 /** @description Rows offered by at most this many Stores: `1` keeps what one Store alone offers. */
                 max_stores?: number;
+                /** @description Rows whose price is at least this amount, such as `50` or `49.99`. */
+                min_price?: string;
                 /** @description Rows offered by at least this many Stores. */
                 min_stores?: number;
                 /** @description Stores without one: with `carried_by`, what one Store carries and another does not. */
@@ -8397,6 +9366,13 @@ export interface operations {
                 on_sale_at?: string;
                 /** @description Stores whose every offer is out of stock. */
                 out_of_stock_at?: string;
+                /**
+                 * @description The Store whose price `min_price` and `max_price` read: for a Product its from-price
+                 *     there, its lowest available price of any Variant; for a Variant its price there. Without
+                 *     it they read the lowest available price in the market. A row with no available price
+                 *     there is left out.
+                 */
+                price_at?: string;
                 product_id?: string;
                 /** @description Words the Product's title, brand, category path or style codes hold, each whole. */
                 q?: string;
@@ -8408,6 +9384,11 @@ export interface operations {
                 stores?: string;
                 /** @description One Variant's row. */
                 variant_id?: string;
+                /**
+                 * @description The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every
+                 *     category under it, and a vertical of one category itself.
+                 */
+                vertical_id?: string;
             };
             header?: never;
             path?: never;
@@ -8665,7 +9646,10 @@ export interface operations {
                 cursor?: string;
                 /** @description Inclusive window start and exclusive end; at most 366 days. */
                 from: string;
-                /** @description Daily end-state by default; raw returns the range start and every Change in it. */
+                /**
+                 * @description Daily end-state by default; raw returns the range start and every Change in it. Either
+                 *     starts at the Variant's first read in the market when that falls in the range.
+                 */
                 interval?: components["schemas"]["HistoryInterval"];
                 limit?: number;
                 /** @description Only the offers of this Listing's SKUs that matching assigns to the Variant. */
@@ -9059,7 +10043,7 @@ export interface operations {
                 carried_by?: string;
                 /**
                  * @description The Product's category or one above it, by its id, such as `aa-1`: a category takes
-                 *     every category under it.
+                 *     every category under it. With `vertical_id`, a category of that vertical.
                  */
                 category_id?: string;
                 /**
@@ -9092,8 +10076,12 @@ export interface operations {
                 format?: components["schemas"]["ExportFormat"];
                 /** @description Stores with an available offer; for a Product, of any of its Variants. */
                 in_stock_at?: string;
+                /** @description Rows whose price is below this amount. */
+                max_price?: string;
                 /** @description Rows offered by at most this many Stores: `1` keeps what one Store alone offers. */
                 max_stores?: number;
+                /** @description Rows whose price is at least this amount, such as `50` or `49.99`. */
+                min_price?: string;
                 /** @description Rows offered by at least this many Stores. */
                 min_stores?: number;
                 /** @description Stores without one: with `carried_by`, what one Store carries and another does not. */
@@ -9104,6 +10092,13 @@ export interface operations {
                 on_sale_at?: string;
                 /** @description Stores whose every offer is out of stock; for a Product, of every Variant they offer. */
                 out_of_stock_at?: string;
+                /**
+                 * @description The Store whose price `min_price` and `max_price` read: for a Product its from-price
+                 *     there, its lowest available price of any Variant; for a Variant its price there. Without
+                 *     it they read the lowest available price in the market. A row with no available price
+                 *     there is left out.
+                 */
+                price_at?: string;
                 product_id?: string;
                 /** @description Words the Product's title, brand, category path or style codes hold, each whole. */
                 q?: string;
@@ -9113,6 +10108,11 @@ export interface operations {
                  */
                 stores?: string;
                 variant_id?: string;
+                /**
+                 * @description The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every
+                 *     category under it, and a vertical of one category itself.
+                 */
+                vertical_id?: string;
             };
             header?: never;
             path?: never;

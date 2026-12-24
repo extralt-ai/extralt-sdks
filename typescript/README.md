@@ -173,9 +173,15 @@ for await (const row of client.variants.list({ product_id: productId })) {
   }
 }
 
-const { data: stores } = await client.stores.summary({ compare_from: store.id });
-for (const summary of stores) {
-  console.log(summary.host, summary.price_index, summary.cheapest_variants, summary.compared);
+const { data: stores } = await client.compare.stores({ compare_from: store.id });
+for (const row of stores) {
+  console.log(row.host, row.price_index, row.cheapest_variants, row.compared);
+}
+
+// The Products the others offer that the Store does not, where it lacks the most first.
+const { groups } = await client.compare.range({ compare_from: store.id });
+for (const group of groups) {
+  console.log(group.label, group.gap_products);
 }
 
 const variant = await client.variants.get(variantId);
@@ -206,7 +212,13 @@ every Store even when `stores` returns only some cells. Store filters such as `c
 `in_stock_at`, `on_sale_at` and `cheapest_at` take comma-separated Store ids, each of which must
 pass. `compare_from` measures every row from one Store: `gap_percent` is its price against the
 other Stores' median, and `below_by` keeps the rows another Store prices at least that percentage
-below it.
+below it. `min_price` and `max_price` keep a price range, read at the `price_at` Store or else at
+the lowest price in the market.
+
+`compare` sets the Stores of a market side by side, with the same market and filters.
+`compare.stores()` has each Store's figures, `compare.store()` one Store's by vertical, category,
+brand or price band, `compare.range()` the Products the other Stores offer that `compare_from`
+does not, and `compare.prices()` where each Store prices against it.
 
 Changes come in groups: the Changes one read of a Listing observed that share a kind and, for
 offers, the market, such as a page's price cut for several sizes. A group has its `count`
@@ -215,6 +227,10 @@ Changes, the options they all share in `options_shared` and those that vary in
 `changes.list()` reads at most 92 days from `from` to `to` (now), or one Run's or Import's Changes
 with `run_id` or `import_id`, and `changes.summary()` counts them. A paginator keeps the first
 page's range on later pages.
+
+What a Store offered when first read all through does not count as added:
+`stores_without_additions` names the Stores that no Run or Import has read all through yet, whose
+additions are not counted.
 
 Times are RFC 3339 strings, such as `new Date().toISOString()`. Prices, price differences and
 percentages are decimal strings, which keep their exact value: convert one with `Number()` before

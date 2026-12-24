@@ -9,6 +9,7 @@ from .._base import configure_logging, default_headers, resolve_api_key, validat
 from .._constants import DEFAULT_BASE_URL, DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT
 from ._http import AsyncHTTP
 from .resources.changes import AsyncChanges
+from .resources.compare import AsyncCompare
 from .resources.entities import AsyncEntities
 from .resources.imports import AsyncImports
 from .resources.pdps import AsyncPdps
@@ -54,6 +55,7 @@ class AsyncExtralt:
         self.imports = AsyncImports(self._http)
         self.webhooks = AsyncWebhooks(self._http)
         self.changes = AsyncChanges(self._http)
+        self.compare = AsyncCompare(self._http)
         self.entities = AsyncEntities(self._http)
         self.products = AsyncProducts(self._http)
         self.variants = AsyncVariants(self._http)

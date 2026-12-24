@@ -43,7 +43,7 @@
               1
             ],
             "format": "int32",
-            "minimum": 0,
+            "minimum": 1,
             "type": "integer"
           },
           "interval_unit": {
@@ -195,6 +195,14 @@
           "availability"
         ],
         "type": "object"
+      },
+      "ChangeGrain": {
+        "description": "What each Change stands for. What a Store offered when first read all through is its\ncatalog: additions count, at either grain, from the end of its latest complete read that\nreached what no complete read before it covered, and a Store with none counts none.",
+        "enum": [
+          "page",
+          "product"
+        ],
+        "type": "string"
       },
       "ChangeGroup": {
         "description": "The Changes one read or check observed on a Listing that share a kind and, for offers, the\nmarket: a page's price cut for several sizes is one group.",
@@ -835,6 +843,18 @@
               "null"
             ]
           },
+          "stores_without_additions": {
+            "description": "Stores of the request, its `store_id`s, its `country`'s or its Run's or Import's, that\nhold Listings but no complete read: no Run has read all of its scope and no Import\ncompleted. None of their Listings, SKUs or offers counts as added until one has, since a\nread there may find what they sold all along. Empty when `kind` keeps no addition.",
+            "examples": [
+              [
+                "example-outlet.com-US"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "to": {
             "examples": [
               "2026-09-28T08:14:03Z"
@@ -848,7 +868,8 @@
           "to",
           "data",
           "countries",
-          "next_cursor"
+          "next_cursor",
+          "stores_without_additions"
         ],
         "type": "object"
       },
@@ -909,6 +930,7 @@
         "description": "What a summary counts by besides the kind.",
         "enum": [
           "store",
+          "vertical",
           "category",
           "brand",
           "day"
@@ -997,6 +1019,18 @@
             },
             "type": "array"
           },
+          "stores_without_additions": {
+            "description": "Stores of the request, its `store_id`s, its `country`'s or its Run's or Import's, that\nhold Listings but no complete read: no Run has read all of its scope and no Import\ncompleted. None of their Listings, SKUs or offers counts as added until one has, since a\nread there may find what they sold all along. Empty when `kind` keeps no addition.",
+            "examples": [
+              [
+                "example-outlet.com-US"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "to": {
             "examples": [
               "2026-09-28T08:14:03Z"
@@ -1018,7 +1052,8 @@
           "group_by",
           "totals",
           "groups",
-          "group_count"
+          "group_count",
+          "stores_without_additions"
         ],
         "type": "object"
       },
@@ -1062,6 +1097,129 @@
           "label",
           "count",
           "kinds"
+        ],
+        "type": "object"
+      },
+      "CompareGroups": {
+        "description": "A market scope's Stores against the compared Store, whole and in each group.",
+        "properties": {
+          "data": {
+            "description": "The Stores returned, whole: every Store offering a Variant in the scope, or the one\nStore and the compared one; the most Variants first.",
+            "items": {
+              "$ref": "#/components/schemas/MarketStore"
+            },
+            "type": "array"
+          },
+          "group_count": {
+            "description": "The groups the scope holds, of which `groups` holds at most `limit`.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "groups": {
+            "description": "Their figures in each group: the groups first that `limit` keeps, or the price bands\nin their order with `none` last.",
+            "items": {
+              "$ref": "#/components/schemas/MarketStoreGroup"
+            },
+            "type": "array"
+          },
+          "market": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MarketKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "market",
+          "data",
+          "groups",
+          "group_count"
+        ],
+        "type": "object"
+      },
+      "CompareRange": {
+        "description": "What the other Stores of a market scope offer that the compared Store does not, or what it\noffers that they do not.",
+        "properties": {
+          "data": {
+            "description": "Every Store offering a Variant in the scope, the most Variants first. The compared\nStore's own Products and those no other Store offers are its `products` and\n`products_only_here`; another Store's Products the compared one lacks, and the compared\none's it lacks, are its `compared.gap_products` and `compared.exclusive_products`.",
+            "items": {
+              "$ref": "#/components/schemas/MarketStore"
+            },
+            "type": "array"
+          },
+          "group_count": {
+            "description": "The groups the scope holds, of which `groups` holds at most `limit`.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "groups": {
+            "description": "Their figures in each group, a group's Products the compared Store lacks, counted once,\nin its `gap_products`: the groups first that `limit` keeps.",
+            "items": {
+              "$ref": "#/components/schemas/MarketStoreGroup"
+            },
+            "type": "array"
+          },
+          "lacked": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LackedProducts",
+                "description": "With `only=theirs`, the Products the compared Store lacks; null with `only=yours`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "market": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MarketKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "market",
+          "lacked",
+          "data",
+          "groups",
+          "group_count"
+        ],
+        "type": "object"
+      },
+      "CompareStores": {
+        "description": "Every Store of a market scope against the compared Store.",
+        "properties": {
+          "data": {
+            "description": "Every Store offering a Variant in the scope, the most Variants first.",
+            "items": {
+              "$ref": "#/components/schemas/MarketStore"
+            },
+            "type": "array"
+          },
+          "market": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MarketKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "market",
+          "data"
         ],
         "type": "object"
       },
@@ -1359,7 +1517,7 @@
             "type": "string"
           },
           "error_count": {
-            "description": "Records that could not be read.",
+            "description": "Records that made no saved PDP: unreadable, of another store or\ncountry, or discarded while enriched.",
             "examples": [
               3
             ],
@@ -1500,6 +1658,36 @@
         ],
         "type": "string"
       },
+      "LackedProducts": {
+        "description": "The Products another Store offers that the compared Store does not.",
+        "properties": {
+          "at_two_or_more_stores": {
+            "description": "Of them, those at least two Stores offer.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "count": {
+            "description": "Each counted once, however many Stores offer it.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "top": {
+            "description": "Of them, the 10 the most Stores offer, as `/v1/products` lists them with\n`not_carried_by` and `sort=stores`.",
+            "items": {
+              "$ref": "#/components/schemas/MarketProduct"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "at_two_or_more_stores",
+          "top"
+        ],
+        "type": "object"
+      },
       "LanguageCode": {
         "description": "An ISO 639-1 language code, in its canonical lower case.",
         "examples": [
@@ -1548,7 +1736,7 @@
         "type": "object"
       },
       "MarketFacets": {
-        "description": "The choices of each filter, the most Products first. Brands, verticals, categories and\nStores are each narrowed by every other filter; currencies and conditions list the\ncountry's; countries list the organization's.",
+        "description": "The choices of each filter, the most Products first. Brands are narrowed by every other\nfilter; verticals and categories by every filter but the vertical and category, so a picker\nkeeps offering them; Stores by every filter but the Store filters. Currencies and\nconditions list the country's; countries list the organization's.",
         "properties": {
           "brands": {
             "items": {
@@ -1701,7 +1889,8 @@
               }
             ],
             "title": "Trail Runner 2",
-            "variant_count": 2
+            "variant_count": 2,
+            "vertical_id": "aa"
           }
         ],
         "properties": {
@@ -1797,12 +1986,20 @@
             "format": "int32",
             "minimum": 0,
             "type": "integer"
+          },
+          "vertical_id": {
+            "description": "The vertical of `category_id`, the taxonomy's top level; empty without a category.",
+            "examples": [
+              "aa"
+            ],
+            "type": "string"
           }
         },
         "required": [
           "product_id",
           "title",
           "brand",
+          "vertical_id",
           "category_id",
           "category_path",
           "image",
@@ -1892,10 +2089,15 @@
             "comparable_variants": 314,
             "compared": {
               "cheaper": 190,
+              "covered_variants": 288,
               "dearer": 99,
               "equal": 25,
+              "exclusive_products": 41,
+              "gap_products": 22,
               "median_gap_percent": "-4.80",
-              "shared": 314
+              "reference_variants": 352,
+              "shared": 314,
+              "shared_products": 98
             },
             "host": "www.example-outlet.com",
             "in_stock_variants": 380,
@@ -1906,6 +2108,7 @@
             "price_index": "96.30",
             "products": 120,
             "products_only_here": 35,
+            "read_in_part": false,
             "stale": false,
             "stale_listings": 0,
             "store_id": "example-outlet.com-US",
@@ -2018,6 +2221,10 @@
             "minimum": 0,
             "type": "integer"
           },
+          "read_in_part": {
+            "description": "No Run or Import ever read the whole store to its end: it may offer more than its reads\nfound. Against another Store, what it lacks is then at most what is counted, and what it\noffers that the other lacks may be more.",
+            "type": "boolean"
+          },
           "stale": {
             "description": "No read of an active Listing in the last 30 days: its cells may show prices the Store\nno longer has, and they still count in every comparison.",
             "type": "boolean"
@@ -2034,7 +2241,7 @@
             "type": "string"
           },
           "unmatched_sku_count": {
-            "description": "SKUs on its pages that matching has not matched yet, so no row holds them.",
+            "description": "SKUs on its pages that matching has not matched yet, so no row holds them. No group\nholds them either: in each group, the Store's in the whole scope.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
@@ -2073,33 +2280,80 @@
           "stale_listings",
           "stale",
           "unmatched_sku_count",
+          "read_in_part",
           "compared"
         ],
         "type": "object"
       },
-      "MarketStores": {
+      "MarketStoreGroup": {
+        "description": "A group of a market scope and the Stores' figures in it.",
         "properties": {
-          "data": {
-            "description": "Every Store offering a Variant in the scope, the most Variants first.",
+          "gap_products": {
+            "description": "With `compare_from`, its Products the compared Store does not offer, counted once: what\nthe other Stores offer there that it lacks. Null without `compare_from`.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "key": {
+            "description": "A category id; a brand's words, lower-cased; or a price band's bounds as\n`{min_price}-{max_price}`, `{min_price}-` for the last band, and `none` for the\nProducts a Store has no available price for. Empty for Products with no category or\nno brand.",
+            "examples": [
+              "100-150"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "description": "The category's name or the brand's most common spelling; empty for a price band.",
+            "examples": [
+              ""
+            ],
+            "type": "string"
+          },
+          "max_price": {
+            "examples": [
+              "150"
+            ],
+            "pattern": "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,4})?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "min_price": {
+            "description": "A price band's bounds: a Product is in it at a Store whose from-price is at least\n`min_price` and below `max_price`. Null for other groups, and `max_price` for the last\nband.",
+            "examples": [
+              "100"
+            ],
+            "pattern": "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,4})?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "products": {
+            "description": "Its Products in the market; for a price band, those any Store's from-price puts in it.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stores": {
+            "description": "Each Store's figures in the group, the most Variants first. A Store offering none of\nthe group's Products is left out, unless the `compare_from` Store has Products in it:\nthen its figures there are zero but for those, all exclusive against it.",
             "items": {
               "$ref": "#/components/schemas/MarketStore"
             },
             "type": "array"
-          },
-          "market": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/MarketKey"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
-          "market",
-          "data"
+          "key",
+          "label",
+          "min_price",
+          "max_price",
+          "products",
+          "gap_products",
+          "stores"
         ],
         "type": "object"
       },
@@ -2165,7 +2419,8 @@
               }
             ],
             "title": "Trail Runner 2",
-            "variant_id": "233680273479376902"
+            "variant_id": "233680273479376902",
+            "vertical_id": "aa"
           }
         ],
         "properties": {
@@ -2269,6 +2524,13 @@
               "233680273479376902"
             ],
             "type": "string"
+          },
+          "vertical_id": {
+            "description": "The vertical of `category_id`, the taxonomy's top level; empty without a category.",
+            "examples": [
+              "aa"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -2276,6 +2538,7 @@
           "variant_id",
           "title",
           "brand",
+          "vertical_id",
           "category_id",
           "options",
           "lowest_price",
@@ -2679,7 +2942,7 @@
             "type": "object"
           },
           "brand": {
-            "description": "The canonical brand, as in Explore.",
+            "description": "The canonical brand, the same across stores.",
             "examples": [
               "Northwind"
             ],
@@ -3744,6 +4007,23 @@
         ],
         "type": "string"
       },
+      "RangeGroupBy": {
+        "description": "What a Range splits its figures by.",
+        "enum": [
+          "vertical",
+          "category",
+          "brand"
+        ],
+        "type": "string"
+      },
+      "RangeSide": {
+        "description": "The side of the compared Store's range a Range reads.",
+        "enum": [
+          "theirs",
+          "yours"
+        ],
+        "type": "string"
+      },
       "ReviewEvidence": {
         "properties": {
           "data": {
@@ -3860,7 +4140,7 @@
               100
             ],
             "format": "int32",
-            "minimum": 0,
+            "minimum": 1,
             "type": [
               "integer",
               "null"
@@ -4045,7 +4325,7 @@
               100
             ],
             "format": "int32",
-            "minimum": 0,
+            "minimum": 1,
             "type": [
               "integer",
               "null"
@@ -4143,7 +4423,7 @@
               200
             ],
             "format": "int32",
-            "minimum": 0,
+            "minimum": 1,
             "type": [
               "integer",
               "null"
@@ -4175,7 +4455,7 @@
               100
             ],
             "format": "int32",
-            "minimum": 0,
+            "minimum": 1,
             "type": [
               "integer",
               "null"
@@ -4345,7 +4625,7 @@
               100
             ],
             "format": "int32",
-            "minimum": 0,
+            "minimum": 1,
             "type": [
               "integer",
               "null"
@@ -4464,7 +4744,7 @@
               100
             ],
             "format": "int32",
-            "minimum": 0,
+            "minimum": 1,
             "type": [
               "integer",
               "null"
@@ -4532,7 +4812,7 @@
               100
             ],
             "format": "int32",
-            "minimum": 0,
+            "minimum": 1,
             "type": [
               "integer",
               "null"
@@ -4687,31 +4967,6 @@
               }
             ]
           },
-          "platform": {
-            "examples": [
-              "shopify"
-            ],
-            "oneOf": [
-              {
-                "description": "Null until a build of its storefront has checked the store.\n\nKnown values: `shopify`, `woocommerce`, `wix`, `salesforce`, `magento`, `other`. Others may be added.",
-                "examples": [
-                  "shopify"
-                ],
-                "type": "string",
-                "x-extensible-enum": [
-                  "shopify",
-                  "woocommerce",
-                  "wix",
-                  "salesforce",
-                  "magento",
-                  "other"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "run_count": {
             "examples": [
               4
@@ -4724,7 +4979,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/StoreState",
-                "description": "The Store's current Listings, offers and freshness, which `GET /v1/stores` and\n`GET /v1/stores/{store_id}` read; how it prices against the other Stores is in\n`GET /v1/stores/summary`. Null in the responses of changes\nand in webhooks, and before a first read of the store's pages."
+                "description": "The Store's current Listings, offers and freshness, which `GET /v1/stores` and\n`GET /v1/stores/{store_id}` read; how it prices against the other Stores is in\n`GET /v1/compare/stores`. Null in the responses of changes\nand in webhooks, and before a first read of the store's pages."
               },
               {
                 "type": "null"
@@ -4748,7 +5003,6 @@
           "host",
           "country",
           "language",
-          "platform",
           "crawler",
           "own",
           "tracked",
@@ -4760,8 +5014,14 @@
         "type": "object"
       },
       "StoreComparison": {
+        "description": "A Store against the compared Store. Its Products and Variants are compared as ranges: a\nProduct is offered when any of its Variants is.",
         "properties": {
           "cheaper": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "covered_variants": {
             "format": "int64",
             "minimum": 0,
             "type": "integer"
@@ -4776,6 +5036,18 @@
             "minimum": 0,
             "type": "integer"
           },
+          "exclusive_products": {
+            "description": "The compared Store's Products it does not offer. For a Store `read_in_part`, this\ncounts what its reads did not reach too.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "gap_products": {
+            "description": "Its Products the compared Store does not offer: what the compared Store lacks.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "median_gap_percent": {
             "examples": [
               "-4.80"
@@ -4786,7 +5058,19 @@
               "null"
             ]
           },
+          "reference_variants": {
+            "description": "The compared Store's Variants of the shared Products that come in more than one\nVariant, whatever they vary by, and of those, the ones this Store offers too: how much\nof the compared Store's range of each such Product it lists, its depth. A Product of one\nVariant counts in neither.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "shared": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "shared_products": {
+            "description": "Its Products the compared Store offers too.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"
@@ -4797,7 +5081,12 @@
           "cheaper",
           "equal",
           "dearer",
-          "median_gap_percent"
+          "median_gap_percent",
+          "shared_products",
+          "gap_products",
+          "exclusive_products",
+          "reference_variants",
+          "covered_variants"
         ],
         "type": "object"
       },
@@ -4928,6 +5217,16 @@
         ],
         "type": "object"
       },
+      "StoreGroupBy": {
+        "description": "What a Store summary splits each Store's figures by.",
+        "enum": [
+          "vertical",
+          "category",
+          "brand",
+          "price"
+        ],
+        "type": "string"
+      },
       "StorePage": {
         "properties": {
           "data": {
@@ -4953,7 +5252,7 @@
         "type": "object"
       },
       "StoreState": {
-        "description": "A Store's collection: its current Listings, offers and freshness. How it prices against\nthe other Stores is in `/v1/stores/summary`.",
+        "description": "A Store's collection: its current Listings, offers and freshness. How it prices against\nthe other Stores is in `/v1/compare/stores`.",
         "properties": {
           "active_listings": {
             "format": "int64",
@@ -5958,7 +6257,7 @@
   "info": {
     "description": "Stable v1 API for product data extraction and ecommerce intelligence. Authentication is required for every API endpoint using an organization-bound Bearer API key. Mutating create/restart operations require an Idempotency-Key header.\n\nCompatible agents can use the same customer-facing capabilities through [Extralt MCP](https://extralt.com/docs/guides/using-mcp). MCP authenticates with the same API keys and publishes tool schemas separately from this REST contract.\n\n[Back to extralt.com](https://extralt.com)",
     "title": "Extralt API",
-    "version": "2.7.0"
+    "version": "2.8.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6160,7 +6459,19 @@
             }
           },
           {
-            "description": "The category Extralt read on the Changes' Listing or one above it, by its id, such as\n`aa-1`: a category takes every category under it.",
+            "description": "The vertical Extralt read on the Changes' Listing, the taxonomy's top level, by its id,\nsuch as `aa`.",
+            "in": "query",
+            "name": "vertical_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The category Extralt read on the Changes' Listing or one above it, by its id, such as\n`aa-1`: a category takes every category under it. With `vertical_id`, a category of\nthat vertical.",
             "in": "query",
             "name": "category_id",
             "required": false,
@@ -6178,6 +6489,26 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/ChangeSource"
+            }
+          },
+          {
+            "description": "Only the Changes of Listings whose Products none of these Stores has a current offer\nof, as matching assigns their SKUs now, so not those of a Listing matching has assigned\nno Product yet: comma-separated Store ids. With `grain=product`, the Products a Store\nadded that these do not carry.",
+            "in": "query",
+            "name": "not_carried_by",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "grain",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ChangeGrain"
             }
           }
         ],
@@ -6549,7 +6880,19 @@
             }
           },
           {
-            "description": "The category Extralt read on the Changes' Listing or one above it, by its id, such as\n`aa-1`: a category takes every category under it.",
+            "description": "The vertical Extralt read on the Changes' Listing, the taxonomy's top level, by its id,\nsuch as `aa`.",
+            "in": "query",
+            "name": "vertical_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The category Extralt read on the Changes' Listing or one above it, by its id, such as\n`aa-1`: a category takes every category under it. With `vertical_id`, a category of\nthat vertical.",
             "in": "query",
             "name": "category_id",
             "required": false,
@@ -6566,6 +6909,25 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/ChangeSource"
+            }
+          },
+          {
+            "in": "query",
+            "name": "not_carried_by",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "grain",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ChangeGrain"
             }
           }
         ],
@@ -6753,6 +7115,1906 @@
         "summary": "Summarize Changes",
         "tags": [
           "Changes"
+        ],
+        "x-extralt-idempotent": true
+      }
+    },
+    "/v1/compare/prices": {
+      "get": {
+        "description": "Where each Store of a market scope prices against the compared Store, by category, brand or\nprice band: on the Variants both price, how many it is cheaper, equal or dearer on and its\nmedian gap; without `compare_from`, each Store's price index there. The country defaults to\nthe compared Store's.",
+        "operationId": "compare_prices",
+        "parameters": [
+          {
+            "description": "The country; defaults to that of `store_id` on `/v1/compare/stores/{store_id}`, else of\n`compare_from`, else of `product_id`, else to the organization's market with the most\nProducts at two Stores or more, then the most Products.",
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CountryCode"
+            }
+          },
+          {
+            "description": "Defaults to `new`, or for a `product_id` offered new in no market, to the condition of\nits market that the most Stores price it in.",
+            "in": "query",
+            "name": "condition",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OfferCondition"
+            }
+          },
+          {
+            "description": "Defaults to the currency of the country and condition's market that the most Stores\nprice `product_id` in, then the most offer it in; else to that of their market with the\nmost Products at two Stores or more, then the most Products.",
+            "in": "query",
+            "name": "currency",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CurrencyCode"
+            }
+          },
+          {
+            "description": "The Product's brand, in any case and spacing.",
+            "in": "query",
+            "name": "brand",
+            "required": false,
+            "schema": {
+              "examples": [
+                "Northwind"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every\ncategory under it, and a vertical of one category itself.",
+            "in": "query",
+            "name": "vertical_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Product's category or one above it, by its id, such as `aa-1`: a category takes\nevery category under it. With `vertical_id`, a category of that vertical.",
+            "in": "query",
+            "name": "category_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa-8-8"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Words the Product's title, brand, category path or style codes hold, each whole.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "examples": [
+                "trail runner"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "233680273479376896"
+              ],
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Store the others are compared with: adds each one's comparison with it.",
+            "in": "query",
+            "name": "compare_from",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "With `compare_from`, keeps the rows where another Store's price is below the compared\nStore's by at least this percentage, such as `5` or `2.5`.",
+            "in": "query",
+            "name": "below_by",
+            "required": false,
+            "schema": {
+              "examples": [
+                "5"
+              ],
+              "pattern": "^[0-9]{1,2}(\\.[0-9]{1,2})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Stores `below_by` looks at; every other Store when left out.",
+            "in": "query",
+            "name": "below_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores with a current offer of the row: comma-separated Store ids, as every list here,\neach of which must pass.",
+            "in": "query",
+            "name": "carried_by",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores without one: with `carried_by`, what one Store carries and another does not.",
+            "in": "query",
+            "name": "not_carried_by",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores with an available offer; for a Product, of any of its Variants.",
+            "in": "query",
+            "name": "in_stock_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores whose every offer is out of stock; for a Product, of every Variant they offer.",
+            "in": "query",
+            "name": "out_of_stock_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores whose price shows a compare-at price above it; for a Product, on any Variant.",
+            "in": "query",
+            "name": "on_sale_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores that another Store has an available price beside and that none is cheaper than,\nties included; for a Product, on every Variant comparable there.",
+            "in": "query",
+            "name": "cheapest_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores that another Store is cheaper than; for a Product, on any Variant.",
+            "in": "query",
+            "name": "not_cheapest_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows offered by at least this many Stores.",
+            "in": "query",
+            "name": "min_stores",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows offered by at most this many Stores: `1` keeps what one Store alone offers.",
+            "in": "query",
+            "name": "max_stores",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The Store whose price `min_price` and `max_price` read: for a Product its from-price\nthere, its lowest available price of any Variant; for a Variant its price there. Without\nit they read the lowest available price in the market. A row with no available price\nthere is left out.",
+            "in": "query",
+            "name": "price_at",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows whose price is at least this amount, such as `50` or `49.99`.",
+            "in": "query",
+            "name": "min_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows whose price is below this amount.",
+            "in": "query",
+            "name": "max_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "What the figures are split by: `vertical`, `category`, `brand` or `price`. By default\n`vertical`, or `category` with `vertical_id` or `category_id`.",
+            "in": "query",
+            "name": "group_by",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/StoreGroupBy"
+            }
+          },
+          {
+            "description": "With `group_by=price`, the price bands' lower bounds, comma-separated and ascending,\nsuch as `25,50,100,200`: the first band starts at 0 and the last has no upper bound.\nDefaults to steps of 1, 1.5, 2, 3, 5 and 7.5 times a power of ten.",
+            "in": "query",
+            "name": "price_bands",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The groups returned, at most: those with the most Products of the Stores returned and\nthe compared Store's.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareGroups"
+                }
+              }
+            },
+            "description": "Every Store's figures, whole and in each group",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid scope, filter, grouping, price bands or limit, or `compare_from` not one of the organization's Stores in the country",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication is required",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The Bearer authentication challenge",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The credential or organization lacks access to this operation",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "scope_too_large: the scope exceeds a query budget; narrow the category, brand, search or Stores",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The organization rate limit was exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying, when the server can calculate the delay",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "An unexpected server error occurred",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "A required upstream service is unavailable",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request exceeded the server time limit",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "summary": "Compare prices",
+        "tags": [
+          "Compare"
+        ],
+        "x-extralt-idempotent": true
+      }
+    },
+    "/v1/compare/range": {
+      "get": {
+        "description": "What the other Stores of a market scope offer that the compared Store does not: how many\nProducts, each counted once, how many at least two Stores offer, the 10 the most Stores\noffer, and each Store's and each category's or brand's share of them, the groups where it\nlacks the most first. With `only=yours`, what it offers and what it alone does, the groups\nwhere it offers the most first. The country defaults to the compared Store's.",
+        "operationId": "compare_range",
+        "parameters": [
+          {
+            "description": "The country; defaults to that of `compare_from`.",
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CountryCode"
+            }
+          },
+          {
+            "description": "Defaults to `new`, or for a `product_id` offered new in no market, to the condition of\nits market that the most Stores price it in.",
+            "in": "query",
+            "name": "condition",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OfferCondition"
+            }
+          },
+          {
+            "description": "Defaults to the currency of the country and condition's market that the most Stores\nprice `product_id` in, then the most offer it in; else to that of their market with the\nmost Products at two Stores or more, then the most Products.",
+            "in": "query",
+            "name": "currency",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CurrencyCode"
+            }
+          },
+          {
+            "description": "The Product's brand, in any case and spacing.",
+            "in": "query",
+            "name": "brand",
+            "required": false,
+            "schema": {
+              "examples": [
+                "Northwind"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every\ncategory under it, and a vertical of one category itself.",
+            "in": "query",
+            "name": "vertical_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Product's category or one above it, by its id, such as `aa-1`: a category takes\nevery category under it. With `vertical_id`, a category of that vertical.",
+            "in": "query",
+            "name": "category_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa-8-8"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Words the Product's title, brand, category path or style codes hold, each whole.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "examples": [
+                "trail runner"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "233680273479376896"
+              ],
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Store the others are compared with.",
+            "in": "query",
+            "name": "compare_from",
+            "required": true,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "`theirs` (the default): what the other Stores offer that `compare_from` does not.\n`yours`: what `compare_from` offers, and what it alone does.",
+            "in": "query",
+            "name": "only",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RangeSide"
+            }
+          },
+          {
+            "description": "Stores with a current offer of the row: comma-separated Store ids, as every list here,\neach of which must pass.",
+            "in": "query",
+            "name": "carried_by",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores without one: with `carried_by`, what one Store carries and another does not.",
+            "in": "query",
+            "name": "not_carried_by",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores with an available offer; for a Product, of any of its Variants.",
+            "in": "query",
+            "name": "in_stock_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores whose every offer is out of stock; for a Product, of every Variant they offer.",
+            "in": "query",
+            "name": "out_of_stock_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores whose price shows a compare-at price above it; for a Product, on any Variant.",
+            "in": "query",
+            "name": "on_sale_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores that another Store has an available price beside and that none is cheaper than,\nties included; for a Product, on every Variant comparable there.",
+            "in": "query",
+            "name": "cheapest_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores that another Store is cheaper than; for a Product, on any Variant.",
+            "in": "query",
+            "name": "not_cheapest_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows offered by at least this many Stores.",
+            "in": "query",
+            "name": "min_stores",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows offered by at most this many Stores: `1` keeps what one Store alone offers.",
+            "in": "query",
+            "name": "max_stores",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The Store whose price `min_price` and `max_price` read: for a Product its from-price\nthere, its lowest available price of any Variant; for a Variant its price there. Without\nit they read the lowest available price in the market. A row with no available price\nthere is left out.",
+            "in": "query",
+            "name": "price_at",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows whose price is at least this amount, such as `50` or `49.99`.",
+            "in": "query",
+            "name": "min_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows whose price is below this amount.",
+            "in": "query",
+            "name": "max_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "What the figures are split by: `vertical`, `category` or `brand`. By default\n`vertical`, or `category` with `vertical_id` or `category_id`.",
+            "in": "query",
+            "name": "group_by",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RangeGroupBy"
+            }
+          },
+          {
+            "description": "The groups returned, at most: with `only=theirs`, those with the most Products\n`compare_from` lacks; with `only=yours`, the most of its own.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareRange"
+                }
+              }
+            },
+            "description": "What the compared Store lacks, or holds, whole and by group",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid scope, filter or limit, or `compare_from` not one of the organization's Stores in the country",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication is required",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The Bearer authentication challenge",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The credential or organization lacks access to this operation",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "scope_too_large: the scope exceeds a query budget; narrow the category, brand, search or Stores",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The organization rate limit was exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying, when the server can calculate the delay",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "An unexpected server error occurred",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "A required upstream service is unavailable",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request exceeded the server time limit",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "summary": "Compare ranges",
+        "tags": [
+          "Compare"
+        ],
+        "x-extralt-idempotent": true
+      }
+    },
+    "/v1/compare/stores": {
+      "get": {
+        "description": "How each Store of a market scope compares with the compared Store as a whole: its Products,\nthose the compared Store lacks and those of the compared Store it lacks, its depth, the\nVariants both price and its median gap, its stock and sales, how often it is cheapest and\nits price index. Without `compare_from`, each Store's own figures. The country defaults to\nthe compared Store's.",
+        "operationId": "compare_stores",
+        "parameters": [
+          {
+            "description": "The country; defaults to that of `compare_from`, else of `product_id`, else to the\norganization's market with the most Products at two Stores or more, then the most\nProducts.",
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CountryCode"
+            }
+          },
+          {
+            "description": "Defaults to `new`, or for a `product_id` offered new in no market, to the condition of\nits market that the most Stores price it in.",
+            "in": "query",
+            "name": "condition",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OfferCondition"
+            }
+          },
+          {
+            "description": "Defaults to the currency of the country and condition's market that the most Stores\nprice `product_id` in, then the most offer it in; else to that of their market with the\nmost Products at two Stores or more, then the most Products.",
+            "in": "query",
+            "name": "currency",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CurrencyCode"
+            }
+          },
+          {
+            "description": "The Product's brand, in any case and spacing.",
+            "in": "query",
+            "name": "brand",
+            "required": false,
+            "schema": {
+              "examples": [
+                "Northwind"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every\ncategory under it, and a vertical of one category itself.",
+            "in": "query",
+            "name": "vertical_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Product's category or one above it, by its id, such as `aa-1`: a category takes\nevery category under it. With `vertical_id`, a category of that vertical.",
+            "in": "query",
+            "name": "category_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa-8-8"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Words the Product's title, brand, category path or style codes hold, each whole.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "examples": [
+                "trail runner"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "233680273479376896"
+              ],
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Store the others are compared with: adds each one's comparison with it.",
+            "in": "query",
+            "name": "compare_from",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "With `compare_from`, keeps the rows where another Store's price is below the compared\nStore's by at least this percentage, such as `5` or `2.5`.",
+            "in": "query",
+            "name": "below_by",
+            "required": false,
+            "schema": {
+              "examples": [
+                "5"
+              ],
+              "pattern": "^[0-9]{1,2}(\\.[0-9]{1,2})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Stores `below_by` looks at; every other Store when left out.",
+            "in": "query",
+            "name": "below_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores with a current offer of the row: comma-separated Store ids, as every list here,\neach of which must pass.",
+            "in": "query",
+            "name": "carried_by",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores without one: with `carried_by`, what one Store carries and another does not.",
+            "in": "query",
+            "name": "not_carried_by",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores with an available offer; for a Product, of any of its Variants.",
+            "in": "query",
+            "name": "in_stock_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores whose every offer is out of stock; for a Product, of every Variant they offer.",
+            "in": "query",
+            "name": "out_of_stock_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores whose price shows a compare-at price above it; for a Product, on any Variant.",
+            "in": "query",
+            "name": "on_sale_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores that another Store has an available price beside and that none is cheaper than,\nties included; for a Product, on every Variant comparable there.",
+            "in": "query",
+            "name": "cheapest_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores that another Store is cheaper than; for a Product, on any Variant.",
+            "in": "query",
+            "name": "not_cheapest_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows offered by at least this many Stores.",
+            "in": "query",
+            "name": "min_stores",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows offered by at most this many Stores: `1` keeps what one Store alone offers.",
+            "in": "query",
+            "name": "max_stores",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The Store whose price `min_price` and `max_price` read: for a Product its from-price\nthere, its lowest available price of any Variant; for a Variant its price there. Without\nit they read the lowest available price in the market. A row with no available price\nthere is left out.",
+            "in": "query",
+            "name": "price_at",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows whose price is at least this amount, such as `50` or `49.99`.",
+            "in": "query",
+            "name": "min_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows whose price is below this amount.",
+            "in": "query",
+            "name": "max_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareStores"
+                }
+              }
+            },
+            "description": "Every Store offering a Variant in the scope, the most Variants first",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid scope or filter, or `compare_from` not one of the organization's Stores in the country",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication is required",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The Bearer authentication challenge",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The credential or organization lacks access to this operation",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "scope_too_large: the scope exceeds a query budget; narrow the category, brand, search or Stores",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The organization rate limit was exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying, when the server can calculate the delay",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "An unexpected server error occurred",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "A required upstream service is unavailable",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request exceeded the server time limit",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "summary": "Compare Stores",
+        "tags": [
+          "Compare"
+        ],
+        "x-extralt-idempotent": true
+      }
+    },
+    "/v1/compare/stores/{store_id}": {
+      "get": {
+        "description": "One Store against the compared Store, whole and by category, brand or price band: in each\ngroup, both Stores' figures, the Store's Products the compared one lacks and those of the\ncompared one it lacks, and where it prices against it. The groups are those where either\noffers a Product, the most of theirs first. The country defaults to the Store's.",
+        "operationId": "compare_store",
+        "parameters": [
+          {
+            "description": "The Store compared",
+            "in": "path",
+            "name": "store_id",
+            "required": true,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The country; defaults to that of `store_id` on `/v1/compare/stores/{store_id}`, else of\n`compare_from`, else of `product_id`, else to the organization's market with the most\nProducts at two Stores or more, then the most Products.",
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CountryCode"
+            }
+          },
+          {
+            "description": "Defaults to `new`, or for a `product_id` offered new in no market, to the condition of\nits market that the most Stores price it in.",
+            "in": "query",
+            "name": "condition",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/OfferCondition"
+            }
+          },
+          {
+            "description": "Defaults to the currency of the country and condition's market that the most Stores\nprice `product_id` in, then the most offer it in; else to that of their market with the\nmost Products at two Stores or more, then the most Products.",
+            "in": "query",
+            "name": "currency",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CurrencyCode"
+            }
+          },
+          {
+            "description": "The Product's brand, in any case and spacing.",
+            "in": "query",
+            "name": "brand",
+            "required": false,
+            "schema": {
+              "examples": [
+                "Northwind"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every\ncategory under it, and a vertical of one category itself.",
+            "in": "query",
+            "name": "vertical_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Product's category or one above it, by its id, such as `aa-1`: a category takes\nevery category under it. With `vertical_id`, a category of that vertical.",
+            "in": "query",
+            "name": "category_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa-8-8"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Words the Product's title, brand, category path or style codes hold, each whole.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "examples": [
+                "trail runner"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "233680273479376896"
+              ],
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Store the others are compared with: adds each one's comparison with it.",
+            "in": "query",
+            "name": "compare_from",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "With `compare_from`, keeps the rows where another Store's price is below the compared\nStore's by at least this percentage, such as `5` or `2.5`.",
+            "in": "query",
+            "name": "below_by",
+            "required": false,
+            "schema": {
+              "examples": [
+                "5"
+              ],
+              "pattern": "^[0-9]{1,2}(\\.[0-9]{1,2})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Stores `below_by` looks at; every other Store when left out.",
+            "in": "query",
+            "name": "below_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores with a current offer of the row: comma-separated Store ids, as every list here,\neach of which must pass.",
+            "in": "query",
+            "name": "carried_by",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores without one: with `carried_by`, what one Store carries and another does not.",
+            "in": "query",
+            "name": "not_carried_by",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores with an available offer; for a Product, of any of its Variants.",
+            "in": "query",
+            "name": "in_stock_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores whose every offer is out of stock; for a Product, of every Variant they offer.",
+            "in": "query",
+            "name": "out_of_stock_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores whose price shows a compare-at price above it; for a Product, on any Variant.",
+            "in": "query",
+            "name": "on_sale_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores that another Store has an available price beside and that none is cheaper than,\nties included; for a Product, on every Variant comparable there.",
+            "in": "query",
+            "name": "cheapest_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stores that another Store is cheaper than; for a Product, on any Variant.",
+            "in": "query",
+            "name": "not_cheapest_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows offered by at least this many Stores.",
+            "in": "query",
+            "name": "min_stores",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows offered by at most this many Stores: `1` keeps what one Store alone offers.",
+            "in": "query",
+            "name": "max_stores",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The Store whose price `min_price` and `max_price` read: for a Product its from-price\nthere, its lowest available price of any Variant; for a Variant its price there. Without\nit they read the lowest available price in the market. A row with no available price\nthere is left out.",
+            "in": "query",
+            "name": "price_at",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows whose price is at least this amount, such as `50` or `49.99`.",
+            "in": "query",
+            "name": "min_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows whose price is below this amount.",
+            "in": "query",
+            "name": "max_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "What the figures are split by: `vertical`, `category`, `brand` or `price`. By default\n`vertical`, or `category` with `vertical_id` or `category_id`.",
+            "in": "query",
+            "name": "group_by",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/StoreGroupBy"
+            }
+          },
+          {
+            "description": "With `group_by=price`, the price bands' lower bounds, comma-separated and ascending,\nsuch as `25,50,100,200`: the first band starts at 0 and the last has no upper bound.\nDefaults to steps of 1, 1.5, 2, 3, 5 and 7.5 times a power of ten.",
+            "in": "query",
+            "name": "price_bands",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The groups returned, at most: those with the most Products of the Stores returned and\nthe compared Store's.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareGroups"
+                }
+              }
+            },
+            "description": "The Store's and the compared Store's figures, whole and in each group",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid scope, filter, grouping, price bands or limit, or a Store that is not one of the organization's in the country",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication is required",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The Bearer authentication challenge",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The credential or organization lacks access to this operation",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "scope_too_large: the scope exceeds a query budget; narrow the category, brand, search or Stores",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The organization rate limit was exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying, when the server can calculate the delay",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "An unexpected server error occurred",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "A required upstream service is unavailable",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request exceeded the server time limit",
+            "headers": {
+              "x-request-id": {
+                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "summary": "Compare one Store",
+        "tags": [
+          "Compare"
         ],
         "x-extralt-idempotent": true
       }
@@ -8657,7 +10919,19 @@
             }
           },
           {
-            "description": "The Product's category or one above it, by its id, such as `aa-1`: a category takes\nevery category under it.",
+            "description": "The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every\ncategory under it, and a vertical of one category itself.",
+            "in": "query",
+            "name": "vertical_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Product's category or one above it, by its id, such as `aa-1`: a category takes\nevery category under it. With `vertical_id`, a category of that vertical.",
             "in": "query",
             "name": "category_id",
             "required": false,
@@ -8798,6 +11072,35 @@
               "maximum": 1000,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "The Store whose price `min_price` and `max_price` read: for a Product its from-price\nthere, its lowest available price of any Variant; for a Variant its price there. Without\nit they read the lowest available price in the market. A row with no available price\nthere is left out.",
+            "in": "query",
+            "name": "price_at",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows whose price is at least this amount, such as `50` or `49.99`.",
+            "in": "query",
+            "name": "min_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows whose price is below this amount.",
+            "in": "query",
+            "name": "max_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+              "type": "string"
             }
           },
           {
@@ -9115,7 +11418,19 @@
             }
           },
           {
-            "description": "The Product's category or one above it, by its id, such as `aa-1`: a category takes\nevery category under it.",
+            "description": "The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every\ncategory under it, and a vertical of one category itself.",
+            "in": "query",
+            "name": "vertical_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Product's category or one above it, by its id, such as `aa-1`: a category takes\nevery category under it. With `vertical_id`, a category of that vertical.",
             "in": "query",
             "name": "category_id",
             "required": false,
@@ -9151,7 +11466,7 @@
             }
           },
           {
-            "description": "Narrows every facet but `stores` to the Products these Stores all offer:\ncomma-separated Store ids.",
+            "description": "The Store filters of `/v1/products`, which narrow every facet but `stores` to the\nProducts they keep: comma-separated Store ids, each of which must pass.",
             "in": "query",
             "name": "carried_by",
             "required": false,
@@ -9159,6 +11474,120 @@
               "examples": [
                 "example-store.com-US"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "not_carried_by",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "in_stock_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "out_of_stock_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on_sale_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cheapest_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-store.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "not_cheapest_at",
+            "required": false,
+            "schema": {
+              "examples": [
+                "example-outlet.com-US"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_stores",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_stores",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "price_at",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
               "type": "string"
             }
           },
@@ -13045,420 +15474,6 @@
         "x-extralt-idempotent": true
       }
     },
-    "/v1/stores/summary": {
-      "get": {
-        "description": "Count each Store's Products and Variants in a market scope, those only it offers, its stock\nand sales, how often it is cheapest, where it prices against the market, and its price\nindex; with `compare_from`, each Store's comparison with that one.",
-        "operationId": "get_stores_summary",
-        "parameters": [
-          {
-            "description": "The country; defaults to that of `product_id`, else to the organization's market with the\nmost Products at two Stores or more, then the most Products.",
-            "in": "query",
-            "name": "country",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/CountryCode"
-            }
-          },
-          {
-            "description": "Defaults to `new`, or for a `product_id` offered new in no market, to the condition of\nits market that the most Stores price it in.",
-            "in": "query",
-            "name": "condition",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/OfferCondition"
-            }
-          },
-          {
-            "description": "Defaults to the currency of the country and condition's market that the most Stores\nprice `product_id` in, then the most offer it in; else to that of their market with the\nmost Products at two Stores or more, then the most Products.",
-            "in": "query",
-            "name": "currency",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/CurrencyCode"
-            }
-          },
-          {
-            "description": "The Product's brand, in any case and spacing.",
-            "in": "query",
-            "name": "brand",
-            "required": false,
-            "schema": {
-              "examples": [
-                "Northwind"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "The Product's category or one above it, by its id, such as `aa-1`: a category takes\nevery category under it.",
-            "in": "query",
-            "name": "category_id",
-            "required": false,
-            "schema": {
-              "examples": [
-                "aa-8-8"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "Words the Product's title, brand, category path or style codes hold, each whole.",
-            "in": "query",
-            "name": "q",
-            "required": false,
-            "schema": {
-              "examples": [
-                "trail runner"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "product_id",
-            "required": false,
-            "schema": {
-              "examples": [
-                "233680273479376896"
-              ],
-              "pattern": "^[0-9]+$",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Adds each other Store's comparison with this one.",
-            "in": "query",
-            "name": "compare_from",
-            "required": false,
-            "schema": {
-              "examples": [
-                "example-store.com-US"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "With `compare_from`, keeps the rows where another Store's price is below the compared\nStore's by at least this percentage, such as `5` or `2.5`.",
-            "in": "query",
-            "name": "below_by",
-            "required": false,
-            "schema": {
-              "examples": [
-                "5"
-              ],
-              "pattern": "^[0-9]{1,2}(\\.[0-9]{1,2})?$",
-              "type": "string"
-            }
-          },
-          {
-            "description": "The Stores `below_by` looks at; every other Store when left out.",
-            "in": "query",
-            "name": "below_at",
-            "required": false,
-            "schema": {
-              "examples": [
-                "example-outlet.com-US"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "Stores with a current offer of the row: comma-separated Store ids, as every list here,\neach of which must pass.",
-            "in": "query",
-            "name": "carried_by",
-            "required": false,
-            "schema": {
-              "examples": [
-                "example-store.com-US"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "Stores without one: with `carried_by`, what one Store carries and another does not.",
-            "in": "query",
-            "name": "not_carried_by",
-            "required": false,
-            "schema": {
-              "examples": [
-                "example-outlet.com-US"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "Stores with an available offer; for a Product, of any of its Variants.",
-            "in": "query",
-            "name": "in_stock_at",
-            "required": false,
-            "schema": {
-              "examples": [
-                "example-store.com-US"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "Stores whose every offer is out of stock; for a Product, of every Variant they offer.",
-            "in": "query",
-            "name": "out_of_stock_at",
-            "required": false,
-            "schema": {
-              "examples": [
-                "example-outlet.com-US"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "Stores whose price shows a compare-at price above it; for a Product, on any Variant.",
-            "in": "query",
-            "name": "on_sale_at",
-            "required": false,
-            "schema": {
-              "examples": [
-                "example-store.com-US"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "Stores that another Store has an available price beside and that none is cheaper than,\nties included; for a Product, on every Variant comparable there.",
-            "in": "query",
-            "name": "cheapest_at",
-            "required": false,
-            "schema": {
-              "examples": [
-                "example-store.com-US"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "Stores that another Store is cheaper than; for a Product, on any Variant.",
-            "in": "query",
-            "name": "not_cheapest_at",
-            "required": false,
-            "schema": {
-              "examples": [
-                "example-outlet.com-US"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "Rows offered by at least this many Stores.",
-            "in": "query",
-            "name": "min_stores",
-            "required": false,
-            "schema": {
-              "format": "int32",
-              "maximum": 1000,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "description": "Rows offered by at most this many Stores: `1` keeps what one Store alone offers.",
-            "in": "query",
-            "name": "max_stores",
-            "required": false,
-            "schema": {
-              "format": "int32",
-              "maximum": 1000,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MarketStores"
-                }
-              }
-            },
-            "description": "Every Store offering a Variant in the scope, the most Variants first",
-            "headers": {
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid scope, or `compare_from` not one of the organization's Stores in the country",
-            "headers": {
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Authentication is required",
-            "headers": {
-              "WWW-Authenticate": {
-                "description": "The Bearer authentication challenge",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The credential or organization lacks access to this operation",
-            "headers": {
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "scope_too_large: the scope exceeds a query budget; narrow the category, brand, search or Stores",
-            "headers": {
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The organization rate limit was exceeded",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before retrying, when the server can calculate the delay",
-                "schema": {
-                  "type": "integer"
-                }
-              },
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "An unexpected server error occurred",
-            "headers": {
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "A required upstream service is unavailable",
-            "headers": {
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "504": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The request exceeded the server time limit",
-            "headers": {
-              "x-request-id": {
-                "description": "Request identifier, also returned as error.request_id; include it when contacting support",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer_auth": []
-          }
-        ],
-        "summary": "Summarize Stores",
-        "tags": [
-          "Stores"
-        ],
-        "x-extralt-idempotent": true
-      }
-    },
     "/v1/stores/{store_id}": {
       "get": {
         "description": "Get a Store, tracked or not, with its crawler and current state.",
@@ -14269,7 +16284,19 @@
             }
           },
           {
-            "description": "The Product's category or one above it, by its id, such as `aa-1`: a category takes\nevery category under it.",
+            "description": "The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every\ncategory under it, and a vertical of one category itself.",
+            "in": "query",
+            "name": "vertical_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Product's category or one above it, by its id, such as `aa-1`: a category takes\nevery category under it. With `vertical_id`, a category of that vertical.",
             "in": "query",
             "name": "category_id",
             "required": false,
@@ -14423,6 +16450,35 @@
               "maximum": 1000,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "The Store whose price `min_price` and `max_price` read: for a Product its from-price\nthere, its lowest available price of any Variant; for a Variant its price there. Without\nit they read the lowest available price in the market. A row with no available price\nthere is left out.",
+            "in": "query",
+            "name": "price_at",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows whose price is at least this amount, such as `50` or `49.99`.",
+            "in": "query",
+            "name": "min_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows whose price is below this amount.",
+            "in": "query",
+            "name": "max_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+              "type": "string"
             }
           },
           {
@@ -14740,7 +16796,19 @@
             }
           },
           {
-            "description": "The Product's category or one above it, by its id, such as `aa-1`: a category takes\nevery category under it.",
+            "description": "The Product's vertical, the taxonomy's top level, by its id, such as `aa`: every\ncategory under it, and a vertical of one category itself.",
+            "in": "query",
+            "name": "vertical_id",
+            "required": false,
+            "schema": {
+              "examples": [
+                "aa"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Product's category or one above it, by its id, such as `aa-1`: a category takes\nevery category under it. With `vertical_id`, a category of that vertical.",
             "in": "query",
             "name": "category_id",
             "required": false,
@@ -14893,6 +16961,35 @@
               "maximum": 1000,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "The Store whose price `min_price` and `max_price` read: for a Product its from-price\nthere, its lowest available price of any Variant; for a Variant its price there. Without\nit they read the lowest available price in the market. A row with no available price\nthere is left out.",
+            "in": "query",
+            "name": "price_at",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows whose price is at least this amount, such as `50` or `49.99`.",
+            "in": "query",
+            "name": "min_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Rows whose price is below this amount.",
+            "in": "query",
+            "name": "max_price",
+            "required": false,
+            "schema": {
+              "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,4})?$",
+              "type": "string"
             }
           },
           {
@@ -15454,7 +17551,7 @@
             }
           },
           {
-            "description": "Daily end-state by default; raw returns the range start and every Change in it.",
+            "description": "Daily end-state by default; raw returns the range start and every Change in it. Either\nstarts at the Variant's first read in the market when that falls in the range.",
             "in": "query",
             "name": "interval",
             "required": false,
@@ -17287,7 +19384,7 @@
   ],
   "tags": [
     {
-      "description": "A store's website in one country: the crawler its Runs read it with, its current Listings, offers and freshness, and how the Stores of one market price against each other",
+      "description": "A store's website in one country: the crawler its Runs read it with, its current Listings, offers and freshness",
       "name": "Stores"
     },
     {
@@ -17317,6 +19414,10 @@
     {
       "description": "Price, sale, availability, catalog and content Changes observed in a time range, and their counts",
       "name": "Changes"
+    },
+    {
+      "description": "The Stores of one market against one of them, a route per question as the dashboard's Compare pages ask it: what the others offer that it does not, where each prices against it, and each Store's comparison with it",
+      "name": "Compare"
     },
     {
       "description": "Store, Product, Variant or Listing ids found by name or id",
@@ -17906,6 +20007,7 @@
         "Products",
         "Variants",
         "Changes",
+        "Compare",
         "Search"
       ]
     },
