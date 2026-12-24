@@ -15,6 +15,11 @@ export class Changes extends Resource {
    * and every page carries the range its first page read. `kind` keeps some kinds,
    * comma-separated, such as `'price_decrease,sale_started'`, and `store_id` some Stores.
    * `summary()` counts the range's Changes.
+   *
+   * `grain: 'product'` keeps the Listing additions, removals and returns that change whether the
+   * Store offers the Product, and `not_carried_by` the Changes of Products none of these Stores
+   * offers now. What a Store offered when first read all through does not count as added:
+   * `stores_without_additions` names the Stores not read all through yet.
    */
   list(
     query: QueryParams<'list_changes'>,
@@ -25,8 +30,9 @@ export class Changes extends Resource {
 
   /**
    * Counts the Changes `list()` returns with the same range and filters, at most 92 days, by kind
-   * in `totals`. With `group_by`, also counts them by Store, category, brand or day: `groups`
-   * holds the `limit` keys with the most Changes, each by kind, and `group_count` every key.
+   * in `totals`. With `group_by`, also counts them by Store, vertical, category, brand or day:
+   * `groups` holds the `limit` keys with the most Changes, each by kind, and `group_count` every
+   * key.
    */
   summary(
     query: QueryParams<'get_changes_summary'>,

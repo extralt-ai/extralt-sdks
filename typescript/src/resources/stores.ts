@@ -1,12 +1,7 @@
 import { Paginator } from '../core/pagination.js';
 import { type JobKind, type JobOptions, Resource, type WaitOptions } from '../core/resource.js';
 import type { CallOptions, QueryParams } from '../core/types.js';
-import type {
-  MarketStores,
-  Store,
-  StoreCreateParams,
-  StoreUpdateParams,
-} from '../generated/openapi.js';
+import type { Store, StoreCreateParams, StoreUpdateParams } from '../generated/openapi.js';
 
 const BUILDING = new Set(['pending', 'building']);
 
@@ -36,26 +31,15 @@ export class Stores extends Resource {
     );
   }
 
-  /** Lists the tracked Stores, newest first, with their crawler and current state. */
+  /**
+   * Lists the tracked Stores, newest first, with their crawler and current state.
+   * `compare.stores()` compares the Stores of one market.
+   */
   list(
     query: QueryParams<'list_stores'> = {},
     options: CallOptions = {},
   ): Paginator<'list_stores', Store> {
     return new Paginator(this.http, 'list_stores', { query, ...options }, (page) => page.data);
-  }
-
-  /**
-   * How the Stores of one market compare, the most Variants first: each Store's Products and
-   * Variants, those only it offers, its stock and sales, how often it is cheapest, where it prices
-   * against the market and its price index. The market and the filters work as in
-   * `products.list()`; with `compare_from`, each Store's `compared` holds its comparison with that
-   * Store.
-   */
-  summary(
-    query: QueryParams<'get_stores_summary'> = {},
-    options: CallOptions = {},
-  ): Promise<MarketStores> {
-    return this.http.request('get_stores_summary', { query, ...options });
   }
 
   /** Gets a Store, tracked or not, with its crawler and current state. */

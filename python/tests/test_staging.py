@@ -99,9 +99,9 @@ def test_reads_the_market(client: Extralt) -> None:
         pytest.skip("the staging organization has no market")
     market = facets.market
     assert [option.value for option in facets.countries]
-    summary = client.stores.summary()
-    assert summary.market == market
-    stores = summary.data
+    comparison = client.compare.stores()
+    assert comparison.market == market
+    stores = comparison.data
     if not stores:
         pytest.skip("the staging organization's market has no Store")
     store_id = stores[0].store_id
@@ -136,3 +136,25 @@ def test_reads_the_market(client: Extralt) -> None:
         row.variant_id, from_=month_ago, to=now, currency=market.currency, limit=10
     ).first_page()
     assert len(history.data) <= 10
+
+
+def test_compares_stores(client: Extralt) -> None:
+    stores = client.compare.stores().data
+    if not stores:
+        pytest.skip("the staging organization has no market")
+    own, other = stores[0].store_id, stores[-1].store_id
+
+    compare_from = own if own != other else None  # a market can have a single Store
+    one = client.compare.store(other, compare_from=compare_from, group_by="brand", limit=3)
+    assert {store.store_id for store in one.data} <= {own, other}
+    assert len(one.groups) <= 3
+    assert one.group_count >= len(one.groups)
+
+    gaps = client.compare.range(compare_from=own, limit=3)
+    assert gaps.lacked is not None
+    assert gaps.lacked.count >= gaps.lacked.at_two_or_more_stores
+    assert len(gaps.lacked.top) <= 10
+    assert client.compare.range(compare_from=own, only="yours", limit=3).lacked is None
+
+    bands = client.compare.prices(group_by="price", price_bands="50,100").groups
+    assert {group.key for group in bands} <= {"0-50", "50-100", "100-", "none"}

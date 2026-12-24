@@ -2,6 +2,7 @@ import { ExtraltError } from './core/errors.js';
 import { HTTP } from './core/http.js';
 import { type Logger, type LogLevel, levelledLogger, logLevel } from './core/log.js';
 import { Changes } from './resources/changes.js';
+import { Compare } from './resources/compare.js';
 import { Entities } from './resources/entities.js';
 import { Imports } from './resources/imports.js';
 import { Pdps } from './resources/pdps.js';
@@ -55,6 +56,7 @@ export class Extralt {
   readonly imports: Imports;
   readonly webhooks: Webhooks;
   readonly changes: Changes;
+  readonly compare: Compare;
   readonly entities: Entities;
   readonly products: Products;
   readonly variants: Variants;
@@ -86,6 +88,7 @@ export class Extralt {
     this.imports = new Imports(this.http);
     this.webhooks = new Webhooks(this.http);
     this.changes = new Changes(this.http);
+    this.compare = new Compare(this.http);
     this.entities = new Entities(this.http);
     this.products = new Products(this.http);
     this.variants = new Variants(this.http);

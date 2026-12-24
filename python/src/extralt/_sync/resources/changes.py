@@ -4,6 +4,7 @@ from __future__ import annotations
 from ..._base import Timestamp
 from ..._operation import operation
 from ...types import (
+    ChangeGrain,
     ChangeGroup,
     ChangeGroupPage,
     ChangesGroupBy,
@@ -39,8 +40,11 @@ class Changes(Resource):
         currency: CurrencyCode | None = None,
         condition: OfferCondition | None = None,
         brand: str | None = None,
+        vertical_id: str | None = None,
         category_id: str | None = None,
         source_kind: ChangeSource | None = None,
+        not_carried_by: str | None = None,
+        grain: ChangeGrain | None = None,
         sort: ChangesSort | None = None,
         limit: int | None = None,
         cursor: str | None = None,
@@ -55,6 +59,11 @@ class Changes(Resource):
         keeps some kinds, comma-separated, such as `"price_decrease,sale_started"`, and
         `store_id` some Stores; `include_implied=True` adds the Changes a Listing's or SKU's
         own Change stands for. `summary()` counts the range's Changes.
+
+        `grain="product"` keeps the Listing additions, removals and returns that change whether
+        the Store offers the Product, and `not_carried_by` the Changes of Products none of these
+        Stores offers now. What a Store offered when first read all through does not count as
+        added: `stores_without_additions` names the Stores not read all through yet.
         """
         return Paginator(
             self._http,
@@ -76,8 +85,11 @@ class Changes(Resource):
                 "currency": currency,
                 "condition": condition,
                 "brand": brand,
+                "vertical_id": vertical_id,
                 "category_id": category_id,
                 "source_kind": source_kind,
+                "not_carried_by": not_carried_by,
+                "grain": grain,
                 "sort": sort,
                 "limit": limit,
                 "cursor": cursor,
@@ -103,16 +115,19 @@ class Changes(Resource):
         currency: CurrencyCode | None = None,
         condition: OfferCondition | None = None,
         brand: str | None = None,
+        vertical_id: str | None = None,
         category_id: str | None = None,
         source_kind: ChangeSource | None = None,
+        not_carried_by: str | None = None,
+        grain: ChangeGrain | None = None,
         limit: int | None = None,
         timeout: float | None = None,
     ) -> ChangesSummary:
         """Counts the Changes `list()` returns with the same range and filters, at most 92 days,
         by kind in `totals`.
 
-        With `group_by`, also counts them by Store, category, brand or day: `groups` holds the
-        `limit` keys with the most Changes, each by kind, and `group_count` every key.
+        With `group_by`, also counts them by Store, vertical, category, brand or day: `groups`
+        holds the `limit` keys with the most Changes, each by kind, and `group_count` every key.
         """
         return self._call(
             "get_changes_summary",
@@ -134,8 +149,11 @@ class Changes(Resource):
                 "currency": currency,
                 "condition": condition,
                 "brand": brand,
+                "vertical_id": vertical_id,
                 "category_id": category_id,
                 "source_kind": source_kind,
+                "not_carried_by": not_carried_by,
+                "grain": grain,
             },
             timeout=timeout,
         )

@@ -94,9 +94,9 @@ describe.runIf(enabled)('staging', () => {
     const { market } = facets;
     if (!market) return skip('the staging organization has no market');
     expect(facets.countries.length).toBeGreaterThan(0);
-    const summary = await client.stores.summary();
-    expect(summary.market).toEqual(market);
-    const [store] = summary.data;
+    const comparison = await client.compare.stores();
+    expect(comparison.market).toEqual(market);
+    const [store] = comparison.data;
     if (!store) return skip("the staging organization's market has no Store");
     const match = await client.entities.search({ kind: 'store', id: store.store_id });
     expect(match.data.map((option) => option.id)).toEqual([store.store_id]);
@@ -137,5 +137,31 @@ describe.runIf(enabled)('staging', () => {
       .history(row.variant_id, { ...range, currency: market.currency, limit: 10 })
       .firstPage();
     expect(history.data.length).toBeLessThanOrEqual(10);
+  });
+
+  it('compares Stores', async ({ skip }) => {
+    const stores = (await client.compare.stores()).data.map((store) => store.store_id);
+    const own = stores[0];
+    const other = stores.at(-1);
+    if (!own || !other) return skip('the staging organization has no market');
+
+    const one = await client.compare.store(other, {
+      ...(own !== other && { compare_from: own }), // a market can have a single Store
+      group_by: 'brand',
+      limit: 3,
+    });
+    for (const store of one.data) expect([own, other]).toContain(store.store_id);
+    expect(one.groups.length).toBeLessThanOrEqual(3);
+    expect(one.group_count).toBeGreaterThanOrEqual(one.groups.length);
+
+    const { lacked } = await client.compare.range({ compare_from: own, limit: 3 });
+    if (!lacked) throw new Error('only=theirs must count what the Store lacks');
+    expect(lacked.count).toBeGreaterThanOrEqual(lacked.at_two_or_more_stores);
+    expect(lacked.top.length).toBeLessThanOrEqual(10);
+    const yours = await client.compare.range({ compare_from: own, only: 'yours', limit: 3 });
+    expect(yours.lacked).toBeNull();
+
+    const bands = await client.compare.prices({ group_by: 'price', price_bands: '50,100' });
+    for (const { key } of bands.groups) expect(['0-50', '50-100', '100-', 'none']).toContain(key);
   });
 });

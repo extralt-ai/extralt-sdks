@@ -81,13 +81,23 @@ class CellEvidence(BaseModel):
     ]
 
 
+ChangeGrain = TypeAliasType("ChangeGrain", Literal["page", "product"])
+"""
+What each Change stands for. What a Store offered when first read all through is its
+catalog: additions count, at either grain, from the end of its latest complete read that
+reached what no complete read before it covered, and a Store with none counts none.
+"""
+
+
 ChangeSource = TypeAliasType("ChangeSource", Literal["run", "import"])
 """
 Who observed a Change: a Run's reads and checks, or an Import's records.
 """
 
 
-ChangesGroupBy = TypeAliasType("ChangesGroupBy", Literal["store", "category", "brand", "day"])
+ChangesGroupBy = TypeAliasType(
+    "ChangesGroupBy", Literal["store", "vertical", "category", "brand", "day"]
+)
 """
 What a summary counts by besides the kind.
 """
@@ -626,6 +636,18 @@ spread. Rows tie on their Product.
 """
 
 
+RangeGroupBy = TypeAliasType("RangeGroupBy", Literal["vertical", "category", "brand"])
+"""
+What a Range splits its figures by.
+"""
+
+
+RangeSide = TypeAliasType("RangeSide", Literal["theirs", "yours"])
+"""
+The side of the compared Store's range a Range reads.
+"""
+
+
 class ReviewSignal(BaseModel):
     """
     A Listing's latest rating, as the read that read it found it.
@@ -658,7 +680,7 @@ class RunRestartParams(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    budget: Annotated[int | None, Field(examples=[200], ge=0)] = None
+    budget: Annotated[int | None, Field(examples=[200], ge=1)] = None
     """
     Most PDPs the Run saves, across its executions. Omitted, the Run keeps
     its budget.
@@ -687,7 +709,7 @@ class RunSummary(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
+    budget: Annotated[int | None, Field(examples=[100], ge=1)] = None
     created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     end_reason: Annotated[str | None, Field(examples=["budget_reached"])]
     finished: bool
@@ -740,14 +762,40 @@ ScopeProducts = TypeAliasType("ScopeProducts", Literal["known", "new"])
 
 
 class StoreComparison(BaseModel):
+    """
+    A Store against the compared Store. Its Products and Variants are compared as ranges: a
+    Product is offered when any of its Variants is.
+    """
+
     model_config = ConfigDict(
         extra="allow",
     )
     cheaper: Annotated[int, Field(ge=0)]
+    covered_variants: Annotated[int, Field(ge=0)]
     dearer: Annotated[int, Field(ge=0)]
     equal: Annotated[int, Field(ge=0)]
+    exclusive_products: Annotated[int, Field(ge=0)]
+    """
+    The compared Store's Products it does not offer. For a Store `read_in_part`, this
+    counts what its reads did not reach too.
+    """
+    gap_products: Annotated[int, Field(ge=0)]
+    """
+    Its Products the compared Store does not offer: what the compared Store lacks.
+    """
     median_gap_percent: Annotated[Decimal | None, Field(examples=["-4.80"])]
+    reference_variants: Annotated[int, Field(ge=0)]
+    """
+    The compared Store's Variants of the shared Products that come in more than one
+    Variant, whatever they vary by, and of those, the ones this Store offers too: how much
+    of the compared Store's range of each such Product it lists, its depth. A Product of one
+    Variant counts in neither.
+    """
     shared: Annotated[int, Field(ge=0)]
+    shared_products: Annotated[int, Field(ge=0)]
+    """
+    Its Products the compared Store offers too.
+    """
 
 
 class StoreCrawler(BaseModel):
@@ -787,10 +835,16 @@ class StoreCreateParams(BaseModel):
     """
 
 
+StoreGroupBy = TypeAliasType("StoreGroupBy", Literal["vertical", "category", "brand", "price"])
+"""
+What a Store summary splits each Store's figures by.
+"""
+
+
 class StoreState(BaseModel):
     """
     A Store's collection: its current Listings, offers and freshness. How it prices against
-    the other Stores is in `/v1/stores/summary`.
+    the other Stores is in `/v1/compare/stores`.
     """
 
     model_config = ConfigDict(
@@ -1075,7 +1129,7 @@ class Cadence(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    interval_amount: Annotated[int, Field(examples=[1], ge=0)]
+    interval_amount: Annotated[int, Field(examples=[1], ge=1)]
     interval_unit: CadenceUnit
 
 
@@ -1127,6 +1181,13 @@ class ChangesSummary(BaseModel):
     """
     With `group_by`, the keys with the most Changes, at most `limit`, the most first.
     """
+    stores_without_additions: Annotated[list[str], Field(examples=[["example-outlet.com-US"]])]
+    """
+    Stores of the request, its `store_id`s, its `country`'s or its Run's or Import's, that
+    hold Listings but no complete read: no Run has read all of its scope and no Import
+    completed. None of their Listings, SKUs or offers counts as added until one has, since a
+    read there may find what they sold all along. Empty when `kind` keeps no addition.
+    """
     to: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     totals: list[ChangesKindCount]
     """
@@ -1152,7 +1213,8 @@ class Import(BaseModel):
     created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     error_count: Annotated[int, Field(examples=[3], ge=0)]
     """
-    Records that could not be read.
+    Records that made no saved PDP: unreadable, of another store or
+    country, or discarded while enriched.
     """
     finished: bool
     """
@@ -1203,9 +1265,10 @@ class ImportEvent(BaseModel):
 
 class MarketFacets(BaseModel):
     """
-    The choices of each filter, the most Products first. Brands, verticals, categories and
-    Stores are each narrowed by every other filter; currencies and conditions list the
-    country's; countries list the organization's.
+    The choices of each filter, the most Products first. Brands are narrowed by every other
+    filter; verticals and categories by every filter but the vertical and category, so a picker
+    keeps offering them; Stores by every filter but the Store filters. Currencies and
+    conditions list the country's; countries list the organization's.
     """
 
     model_config = ConfigDict(
@@ -1267,6 +1330,10 @@ class MarketProduct(BaseModel):
     variant_count: Annotated[int, Field(ge=0)]
     """
     Its Variants in the market.
+    """
+    vertical_id: Annotated[str, Field(examples=["aa"])]
+    """
+    The vertical of `category_id`, the taxonomy's top level; empty without a category.
     """
 
 
@@ -1343,6 +1410,12 @@ class MarketStore(BaseModel):
     Products it offers a Variant of, and those no other Store offers any Variant of.
     """
     products_only_here: Annotated[int, Field(ge=0)]
+    read_in_part: bool
+    """
+    No Run or Import ever read the whole store to its end: it may offer more than its reads
+    found. Against another Store, what it lacks is then at most what is counted, and what it
+    offers that the other lacks may be more.
+    """
     stale: bool
     """
     No read of an active Listing in the last 30 days: its cells may show prices the Store
@@ -1352,7 +1425,8 @@ class MarketStore(BaseModel):
     store_id: Annotated[str, Field(examples=["example-store.com-US"])]
     unmatched_sku_count: Annotated[int, Field(ge=0)]
     """
-    SKUs on its pages that matching has not matched yet, so no row holds them.
+    SKUs on its pages that matching has not matched yet, so no row holds them. No group
+    holds them either: in each group, the Store's in the whole scope.
     """
     variants: Annotated[int, Field(ge=0)]
     """
@@ -1361,15 +1435,47 @@ class MarketStore(BaseModel):
     variants_only_here: Annotated[int, Field(ge=0)]
 
 
-class MarketStores(BaseModel):
+class MarketStoreGroup(BaseModel):
+    """
+    A group of a market scope and the Stores' figures in it.
+    """
+
     model_config = ConfigDict(
         extra="allow",
     )
-    data: list[MarketStore]
+    gap_products: Annotated[int | None, Field(ge=0)]
     """
-    Every Store offering a Variant in the scope, the most Variants first.
+    With `compare_from`, its Products the compared Store does not offer, counted once: what
+    the other Stores offer there that it lacks. Null without `compare_from`.
     """
-    market: MarketKey | None
+    key: Annotated[str, Field(examples=["100-150"])]
+    """
+    A category id; a brand's words, lower-cased; or a price band's bounds as
+    `{min_price}-{max_price}`, `{min_price}-` for the last band, and `none` for the
+    Products a Store has no available price for. Empty for Products with no category or
+    no brand.
+    """
+    label: Annotated[str, Field(examples=[""])]
+    """
+    The category's name or the brand's most common spelling; empty for a price band.
+    """
+    max_price: Annotated[Decimal | None, Field(examples=["150"])]
+    min_price: Annotated[Decimal | None, Field(examples=["100"])]
+    """
+    A price band's bounds: a Product is in it at a Store whose from-price is at least
+    `min_price` and below `max_price`. Null for other groups, and `max_price` for the last
+    band.
+    """
+    products: Annotated[int, Field(ge=0)]
+    """
+    Its Products in the market; for a price band, those any Store's from-price puts in it.
+    """
+    stores: list[MarketStore]
+    """
+    Each Store's figures in the group, the most Variants first. A Store offering none of
+    the group's Products is left out, unless the `compare_from` Store has Products in it:
+    then its figures there are zero but for those, all exclusive against it.
+    """
 
 
 class MarketVariant(BaseModel):
@@ -1409,6 +1515,10 @@ class MarketVariant(BaseModel):
     """
     title: Annotated[str, Field(examples=["Trail Runner 2"])]
     variant_id: Annotated[str, Field(examples=["233680273479376902"])]
+    vertical_id: Annotated[str, Field(examples=["aa"])]
+    """
+    The vertical of `category_id`, the taxonomy's top level; empty without a category.
+    """
 
 
 class MarketVariantPage(BaseModel):
@@ -1655,7 +1765,6 @@ class Store(BaseModel):
     """
     language: LanguageCode | None
     own: OwnStore | None
-    platform: Annotated[str | None, Field(examples=["shopify"])]
     run_count: Annotated[int, Field(examples=[4], ge=0)]
     state: StoreState | None
     tracked: bool
@@ -1860,6 +1969,69 @@ class ChangeGroupMember(BaseModel):
     """
 
 
+class CompareGroups(BaseModel):
+    """
+    A market scope's Stores against the compared Store, whole and in each group.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    data: list[MarketStore]
+    """
+    The Stores returned, whole: every Store offering a Variant in the scope, or the one
+    Store and the compared one; the most Variants first.
+    """
+    group_count: Annotated[int, Field(ge=0)]
+    """
+    The groups the scope holds, of which `groups` holds at most `limit`.
+    """
+    groups: list[MarketStoreGroup]
+    """
+    Their figures in each group: the groups first that `limit` keeps, or the price bands
+    in their order with `none` last.
+    """
+    market: MarketKey | None
+
+
+class CompareStores(BaseModel):
+    """
+    Every Store of a market scope against the compared Store.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    data: list[MarketStore]
+    """
+    Every Store offering a Variant in the scope, the most Variants first.
+    """
+    market: MarketKey | None
+
+
+class LackedProducts(BaseModel):
+    """
+    The Products another Store offers that the compared Store does not.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    at_two_or_more_stores: Annotated[int, Field(ge=0)]
+    """
+    Of them, those at least two Stores offer.
+    """
+    count: Annotated[int, Field(ge=0)]
+    """
+    Each counted once, however many Stores offer it.
+    """
+    top: list[MarketProduct]
+    """
+    Of them, the 10 the most Stores offer, as `/v1/products` lists them with
+    `not_carried_by` and `sort=stores`.
+    """
+
+
 class Pdp(BaseModel):
     """
     One product detail page read, as the read recorded it: the page's content, merchandising and
@@ -1880,7 +2052,7 @@ class Pdp(BaseModel):
     """
     brand: Annotated[str, Field(examples=["Northwind"])]
     """
-    The canonical brand, as in Explore.
+    The canonical brand, the same across stores.
     """
     category: PdpCategory
     color: Annotated[str, Field(examples=["Black/Volt"])]
@@ -2024,7 +2196,7 @@ class Run(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
+    budget: Annotated[int | None, Field(examples=[100], ge=1)] = None
     created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     end_reason: Annotated[str | None, Field(examples=["budget_reached"])]
     finished: bool
@@ -2072,7 +2244,7 @@ class RunCreateParams(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
+    budget: Annotated[int | None, Field(examples=[100], ge=1)] = None
     scope: Scope | None = None
     """
     The whole store when left out.
@@ -2111,7 +2283,7 @@ class Schedule(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
+    budget: Annotated[int | None, Field(examples=[100], ge=1)] = None
     cadence: Cadence
     created_at: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
     enabled: bool
@@ -2130,7 +2302,7 @@ class ScheduleCreateParams(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
+    budget: Annotated[int | None, Field(examples=[100], ge=1)] = None
     cadence: Cadence
     name: Annotated[str | None, Field(examples=["Daily price check"])] = None
     scope: Scope | None = None
@@ -2160,7 +2332,7 @@ class ScheduleUpdateParams(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    budget: Annotated[int | None, Field(examples=[100], ge=0)] = None
+    budget: Annotated[int | None, Field(examples=[100], ge=1)] = None
     """
     Omit to preserve, set to null to clear, or provide a positive value.
     """
@@ -2289,4 +2461,40 @@ class ChangeGroupPage(BaseModel):
     a million Changes, so one whose groups hold more can have fewer than `limit` groups and
     a next page.
     """
+    stores_without_additions: Annotated[list[str], Field(examples=[["example-outlet.com-US"]])]
+    """
+    Stores of the request, its `store_id`s, its `country`'s or its Run's or Import's, that
+    hold Listings but no complete read: no Run has read all of its scope and no Import
+    completed. None of their Listings, SKUs or offers counts as added until one has, since a
+    read there may find what they sold all along. Empty when `kind` keeps no addition.
+    """
     to: Annotated[AwareDatetime, Field(examples=["2026-09-28T08:14:03Z"])]
+
+
+class CompareRange(BaseModel):
+    """
+    What the other Stores of a market scope offer that the compared Store does not, or what it
+    offers that they do not.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    data: list[MarketStore]
+    """
+    Every Store offering a Variant in the scope, the most Variants first. The compared
+    Store's own Products and those no other Store offers are its `products` and
+    `products_only_here`; another Store's Products the compared one lacks, and the compared
+    one's it lacks, are its `compared.gap_products` and `compared.exclusive_products`.
+    """
+    group_count: Annotated[int, Field(ge=0)]
+    """
+    The groups the scope holds, of which `groups` holds at most `limit`.
+    """
+    groups: list[MarketStoreGroup]
+    """
+    Their figures in each group, a group's Products the compared Store lacks, counted once,
+    in its `gap_products`: the groups first that `limit` keeps.
+    """
+    lacked: LackedProducts | None
+    market: MarketKey | None

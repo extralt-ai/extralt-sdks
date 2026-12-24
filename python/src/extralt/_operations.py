@@ -7,6 +7,16 @@ OPERATIONS: dict[str, Operation] = {
     "get_changes_summary": Operation(
         "GET", "/v1/changes/summary", idempotent=True, idempotency_key=False
     ),
+    "compare_prices": Operation(
+        "GET", "/v1/compare/prices", idempotent=True, idempotency_key=False
+    ),
+    "compare_range": Operation("GET", "/v1/compare/range", idempotent=True, idempotency_key=False),
+    "compare_stores": Operation(
+        "GET", "/v1/compare/stores", idempotent=True, idempotency_key=False
+    ),
+    "compare_store": Operation(
+        "GET", "/v1/compare/stores/{store_id}", idempotent=True, idempotency_key=False
+    ),
     "create_import": Operation("POST", "/v1/imports", idempotent=True, idempotency_key=True),
     "get_import": Operation(
         "GET", "/v1/imports/{import_id}", idempotent=True, idempotency_key=False
@@ -52,9 +62,6 @@ OPERATIONS: dict[str, Operation] = {
     "search_entities": Operation("GET", "/v1/search", idempotent=True, idempotency_key=False),
     "list_stores": Operation("GET", "/v1/stores", idempotent=True, idempotency_key=False),
     "create_store": Operation("POST", "/v1/stores", idempotent=True, idempotency_key=True),
-    "get_stores_summary": Operation(
-        "GET", "/v1/stores/summary", idempotent=True, idempotency_key=False
-    ),
     "get_store": Operation("GET", "/v1/stores/{store_id}", idempotent=True, idempotency_key=False),
     "update_store": Operation(
         "PATCH", "/v1/stores/{store_id}", idempotent=True, idempotency_key=False

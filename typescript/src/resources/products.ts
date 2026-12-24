@@ -14,10 +14,14 @@ export class Products extends Resource {
    * The market's Products, each with a cell per Store that offers it: its from price and its
    * Variants offered, in stock, on sale, comparable and cheapest. `carried_by`, `in_stock_at`,
    * `on_sale_at`, `cheapest_at` and their opposites keep what Stores carry, stock, discount or are
-   * cheapest on. `compare_from` compares every row from one Store, and `below_by` keeps the rows
-   * another Store, or one of `below_at`, prices at least that percentage below it. `stores` picks
-   * the cells returned; the figures count every Store. Every page carries the full-scope `count`
-   * and `unmatched_sku_count`.
+   * cheapest on. `min_price` and `max_price` keep the rows priced from the one to below the other,
+   * by their lowest price in the market or at the `price_at` Store. `vertical_id` keeps a top-level
+   * category and all under it.
+   *
+   * `compare_from` compares every row from one Store, and `below_by` keeps the rows another Store,
+   * or one of `below_at`, prices at least that percentage below it. `stores` picks the cells
+   * returned; the figures count every Store. Every page carries the full-scope `count` and
+   * `unmatched_sku_count`.
    */
   list(
     query: QueryParams<'list_products'> = {},
@@ -27,8 +31,9 @@ export class Products extends Resource {
   }
 
   /**
-   * The filter choices of a market scope, the most Products first, `limit` per facet. Brands,
-   * verticals, categories and Stores are each narrowed by the other filters; currencies and
+   * The filter choices of a market scope, the most Products first, `limit` per facet. The filters
+   * are those of `list()`. Every one narrows the brands; `vertical_id` and `category_id` do not
+   * narrow the verticals and categories, nor the Store filters the Stores. Currencies and
    * conditions list the country's, countries the organization's.
    */
   facets(
